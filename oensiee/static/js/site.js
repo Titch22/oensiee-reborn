@@ -1,1 +1,1 @@
-console.log("oensiee static JS loaded");
+console.log('oensiee static JS loaded');
