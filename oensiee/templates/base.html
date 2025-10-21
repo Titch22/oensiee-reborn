@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block title %}oensiee{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/site.css' %}">
+</head>
+<body>
+  <header>
+    <h1>oensiee</h1>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+  <script src="{% static 'js/site.js' %}"></script>
+</body>
+</html>

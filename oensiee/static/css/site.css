@@ -1,0 +1,10 @@
+body {
+  font-family: Arial, sans-serif;
+  margin: 1rem;
+}
+header h1 {
+  color: #2b6cb0;
+}
+main p {
+  font-size: 1.1rem;
+}
