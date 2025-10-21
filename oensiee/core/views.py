@@ -1,6 +1,12 @@
 from django.shortcuts import render
+from django.views import View
 
 
-def index(request):
-    """Render a simple index page using the global templates folder."""
-    return render(request, "core/index.html")
+class IndexView(View):
+    template_name = "core/index.html"
+
+    def get(self, request, *args, **kwargs):
+        return render(request, self.template_name)
+
+
+index = IndexView.as_view()
