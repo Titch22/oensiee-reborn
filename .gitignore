@@ -272,3 +272,5 @@ dump.rdb
 oensiee/media/
 
 .pytest_cache/
+
+.env
