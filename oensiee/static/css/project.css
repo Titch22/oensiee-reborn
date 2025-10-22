@@ -43,6 +43,69 @@ li.worlds:before {
   padding-right: 5px;
 }
 
-li.worlds.joined:before{
-  content: "🏘";!important
+li.worlds.joined:before {
+  content: "🏘";
+!important
+}
+
+table.world {
+  width: 100%;
+}
+
+table.world tbody tr td,
+table.world thead tr th {
+  text-align: center;
+  vertical-align: middle;
+}
+
+/*
+ *       db
+ *      d88b                      ,d
+ *     d8'`8b                     88
+ *    d8'  `8b     88       88  MM88MMM  8b,dPPYba,   ,adPPYba,
+ *   d8YaaaaY8b    88       88    88     88P'   "Y8  a8P_____88
+ *  d8""""""""8b   88       88    88     88          8PP"""""""
+ * d8'        `8b  "8a,   ,a88    88,    88          "8b,   ,aa
+ *d8'          `8b  `"YbbdP'Y8    "Y888  88           `"Ybbd8"'
+ */
+
+/* Couleurs prises sur le logo de l'IIE */
+a.btn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  width: 180px; /* largeur fixe */
+  height: 60px; /* hauteur fixe */
+  padding: 0 1em;
+
+  /* Couleur principale (bleu ENSIIE foncé) */
+  background-color: #0D1A3C;
+  color: #C0C0C0;
+
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 8px;
+  box-shadow: 0 4px 10px rgba(13, 26, 60, 0.3);
+  transition: all 0.25s ease;
+  cursor: pointer;
+
+  /* gestion du texte long */
+  white-space: normal;
+  word-wrap: break-word;
+  line-height: 1.2;
+}
+
+a.btn:hover {
+  /*
+   * Dégradé argent vers cuivre
+  background: linear-gradient(135deg, #C0C0C0, #B87333);
+   */
+  background: linear-gradient(135deg, #C0C0C0, #aaaaaa);
+  color: #0D1A3C; /* contraste sur fond clair */
+  box-shadow: 0 8px 16px rgba(13, 26, 60, 0.4);
+}
+
+a.btn:active {
+  box-shadow: 0 4px 8px rgba(13, 26, 60, 0.3);
 }

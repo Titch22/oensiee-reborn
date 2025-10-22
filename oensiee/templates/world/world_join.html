@@ -1,7 +1,25 @@
 {% extends "base.html" %}
 
 {% block content %}
-    ceci est la page pour rejoindre le monde {{ world.name }}
-    <a href="{% url 'world:join' world.id %}">Rejoindre le monde</a>
-    <a href="{% url 'world:home' %}">Retour à l'accueil</a>
+  <table class="world">
+    <thead>
+    <tr>
+      <th>La Carte</th>
+      <th><em>{{ world.name }}</em> compte actuellement {{ world.users.count }} joueur.euse.s</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr>
+      <td rowspan="2">Un jour la carte</td>
+      <td>
+        <a class="btn" href="{% url 'world:join' world.id %}">Rejoindre le monde</a>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <a class="btn" href="{% url 'world:home' %}">Retour à l'accueil</a>
+      </td>
+    </tr>
+    </tbody>
+  </table>
 {% endblock content %}
