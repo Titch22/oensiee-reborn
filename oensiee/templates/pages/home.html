@@ -1,3 +1,15 @@
 {% extends "base.html" %}
 
-
+{% block content %}
+    <ul>
+        {% for world in worlds %}
+            <li>
+                {% if world in request.user.worlds.all %}
+                    cc
+                {% else %}
+                    <a href="{% url 'world:detail' world.id %}">{{ world.name }}</a>
+                {% endif %}
+            </li>
+        {% endfor %}
+    </ul>
+{% endblock content %}
