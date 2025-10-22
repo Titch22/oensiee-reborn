@@ -8,7 +8,6 @@ import environ
 
 BASE_DIR = Path(__file__).resolve(strict=True).parent.parent.parent
 
-print(BASE_DIR)
 # oensiee/
 APPS_DIR = BASE_DIR / "oensiee"
 env = environ.Env()
