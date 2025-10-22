@@ -9,7 +9,7 @@ class World(models.Model):
 
     # Multiplier for everything in this world
     # Could be updated to multiple fields to affect unit fields, resource fields, etc.
-    speed_multiplier = models.IntegerField(default=1)
+    speed_multiplier = models.FloatField(default=1)
 
     width = models.IntegerField()
     height = models.IntegerField()

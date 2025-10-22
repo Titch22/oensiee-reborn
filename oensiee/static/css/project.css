@@ -11,3 +11,38 @@
   background-color: #f2dede;
   border-color: #eed3d7;
 }
+
+/*
+ * I8,        8        ,8I                         88           88
+ * `8b       d8b       d8'                         88           88
+ *  "8,     ,8"8,     ,8"                          88           88
+ *   Y8     8P Y8     8P   ,adPPYba,   8b,dPPYba,  88   ,adPPYb,88
+ *   `8b   d8' `8b   d8'  a8"     "8a  88P'   "Y8  88  a8"    `Y88
+ *    `8a a8'   `8a a8'   8b       d8  88          88  8b       88
+ *     `8a8'     `8a8'    "8a,   ,a8"  88          88  "8a,   ,d88
+ *      `8'       `8'      `"YbbdP"'   88          88   `"8bbdP"Y8
+ *
+ * Banner generated from https://manytools.org/hacker-tools/ascii-banner/ with font Universe
+ */
+
+ul.worlds_view {
+  list-style: none;
+  margin-left: 0;
+  padding-left: 0;
+}
+
+li.worlds {
+  padding-left: 1em;
+  text-indent: -1em;
+}
+
+
+li.worlds:before {
+
+  content: "🌍";
+  padding-right: 5px;
+}
+
+li.worlds.joined:before{
+  content: "🏘";!important
+}
