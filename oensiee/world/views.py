@@ -15,7 +15,6 @@ class WorldView(TemplateView, LoginRequiredMixin):
         world_id = self.kwargs.get("id")
         world = get_object_or_404(World, id=world_id)
         context["world"] = world
-        print(context)
         return context
 
 
