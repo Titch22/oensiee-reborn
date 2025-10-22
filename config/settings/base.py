@@ -7,6 +7,8 @@ from pathlib import Path
 import environ
 
 BASE_DIR = Path(__file__).resolve(strict=True).parent.parent.parent
+
+print(BASE_DIR)
 # oensiee/
 APPS_DIR = BASE_DIR / "oensiee"
 env = environ.Env()
@@ -90,10 +92,12 @@ THIRD_PARTY_APPS = [
 
 LOCAL_APPS = [
     "oensiee.users",
+    "oensiee.world",
     # Your stuff: custom apps go here
 ]
 # https://docs.djangoproject.com/en/dev/ref/settings/#installed-apps
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
+
 
 # MIGRATIONS
 # ------------------------------------------------------------------------------
