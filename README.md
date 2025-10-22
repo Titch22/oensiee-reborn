@@ -1,53 +1,77 @@
-## Project quickstart - oensiee
+# oensiee
 
-This project was configured to use a global `templates/` folder and a global `static/` folder.
+Behold My Awesome Project!
 
-Layout (project root):
+[![Built with Cookiecutter Django](https://img.shields.io/badge/built%20with-Cookiecutter%20Django-ff69b4.svg?logo=cookiecutter)](https://github.com/cookiecutter/cookiecutter-django/)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
-- templates/        # global templates (e.g., templates/base.html, templates/core/index.html)
-- static/           # development static files (css/, js/, images/)
-- staticfiles/      # target for `collectstatic` (production)
-- media/            # user-uploaded files (MEDIA_ROOT)
+License: MIT
 
-Development
+## Settings
 
-1. Create a virtualenv and install Django (if not done):
-   python -m venv .venv; .\.venv\Scripts\Activate; pip install -r requirements.txt
+Moved to [settings](https://cookiecutter-django.readthedocs.io/en/latest/1-getting-started/settings.html).
 
-2. Run Django system checks:
-   python manage.py check
+## Basic Commands
 
-3. Run development server:
-   python manage.py runserver
+### Setting Up Your Users
 
-4. To collect static files for production:
-   python manage.py collectstatic
+- To create a **normal user account**, just go to Sign Up and fill out the form. Once you submit it, you'll see a "Verify Your E-mail Address" page. Go to your console to see a simulated email verification message. Copy the link into your browser. Now the user's email should be verified and ready to go.
 
-Notes
+- To create a **superuser account**, use this command:
 
-- Settings adjusted in `oensiee/settings.py`:
-  - `TEMPLATES[0]['DIRS']` includes `BASE_DIR / 'templates'`.
-  - `STATICFILES_DIRS` includes `BASE_DIR / 'static'`.
-  - `STATIC_ROOT` set to `BASE_DIR / 'staticfiles'`.
-  - `MEDIA_ROOT` set to `BASE_DIR / 'media'` and `MEDIA_URL` to `/media/`.
+      uv run python manage.py createsuperuser
 
-- During development (DEBUG=True) static and media are served by Django automatically from the `static/` and `media/` folders.
+For convenience, you can keep your normal user logged in on Chrome and your superuser logged in on Firefox (or similar), so that you can see how the site behaves for both kinds of users.
 
-If you want additional app-specific templates, keep them under each app's `templates/` folder and set `APP_DIRS = True` (already enabled).
+### Type checks
 
-## WhiteNoise (serving static in production)
----------------------------------------
+Running type checks with mypy:
 
-This project is configured to use WhiteNoise to serve static files in production.
+    uv run mypy oensiee
 
-- `whitenoise` is listed in `requirements.txt`.
-- `whitenoise.middleware.WhiteNoiseMiddleware` is added to `MIDDLEWARE` in `oensiee/settings.py`.
-- `STATICFILES_STORAGE` is set to `whitenoise.storage.CompressedManifestStaticFilesStorage`.
+### Test coverage
 
-How to prepare static files for production:
+To run the tests, check your test coverage, and generate an HTML coverage report:
 
-1. Install dependencies: pip install -r requirements.txt
-2. Collect static files: python manage.py collectstatic
-3. Deploy the app — WhiteNoise will serve files from `STATIC_ROOT` when running under a WSGI server.
+    uv run coverage run -m pytest
+    uv run coverage html
+    uv run open htmlcov/index.html
 
-Note: For production performance, consider serving large static assets from a CDN or object storage (S3) and use a proper web server config for caching headers.
+#### Running tests with pytest
+
+    uv run pytest
+
+### Live reloading and Sass CSS compilation
+
+Moved to [Live reloading and SASS compilation](https://cookiecutter-django.readthedocs.io/en/latest/2-local-development/developing-locally.html#using-webpack-or-gulp).
+
+### Celery
+
+This app comes with Celery.
+
+To run a celery worker:
+
+```bash
+cd oensiee
+uv run celery -A config.celery_app worker -l info
+```
+
+Please note: For Celery's import magic to work, it is important _where_ the celery commands are run. If you are in the same folder with _manage.py_, you should be right.
+
+To run [periodic tasks](https://docs.celeryq.dev/en/stable/userguide/periodic-tasks.html), you'll need to start the celery beat scheduler service. You can start it as a standalone process:
+
+```bash
+cd oensiee
+uv run celery -A config.celery_app beat
+```
+
+or you can embed the beat service inside a worker with the `-B` option (not recommended for production use):
+
+```bash
+cd oensiee
+uv run celery -A config.celery_app worker -B -l info
+```
+
+## Deployment
+
+The following details how to deploy this application.
