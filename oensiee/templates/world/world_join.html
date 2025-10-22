@@ -2,4 +2,6 @@
 
 {% block content %}
     ceci est la page pour rejoindre le monde {{ world.name }}
+    <a href="{% url 'world:join' world.id %}">Rejoindre le monde</a>
+    <a href="{% url 'world:home' %}">Retour à l'accueil</a>
 {% endblock content %}
