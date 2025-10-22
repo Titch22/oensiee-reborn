@@ -1,5 +1,5 @@
 {% extends "base.html" %}
 
 {% block content %}
-    ceci est la page de détail du monde {{ world.name }}
+  {{ world.name }} compte actuellement {{ world.users.count }} joueur.euse.s
 {% endblock content %}
