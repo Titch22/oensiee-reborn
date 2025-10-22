@@ -66,6 +66,8 @@ celerybeat-schedule
 .venv
 venv/
 ENV/
+.idea
+.vscode
 
 # Rope project settings
 .ropeproject
