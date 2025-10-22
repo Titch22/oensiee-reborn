@@ -31,6 +31,10 @@ class WorldView(LoginRequiredMixin, TemplateView):
         world_id = self.kwargs.get("id")
         world = get_object_or_404(World, id=world_id)
         context["world"] = world
+
+        if self.request.GET.get("join", False) and self.request.user not in world.users.all():
+            self.template_name = "world/world_join.html"
+
         return context
 
 

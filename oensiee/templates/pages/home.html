@@ -1,13 +1,14 @@
 {% extends "base.html" %}
 
 {% block content %}
-    <ul>
+    <ul class="worlds_view">
         {% for world in worlds %}
-            <li>
                 {% if world in request.user.worlds.all %}
-                    cc
-                {% else %}
+                  <li class="worlds joined">
                     <a href="{% url 'world:detail' world.id %}">{{ world.name }}</a>
+                {% else %}
+                  <li class="worlds">
+                    <a href="{% url 'world:detail' world.id %}?join=True">{{ world.name }}</a>
                 {% endif %}
             </li>
         {% endfor %}
