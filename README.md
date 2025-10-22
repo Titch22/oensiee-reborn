@@ -1,4 +1,4 @@
-Project quickstart - oensiee
+## Project quickstart - oensiee
 
 This project was configured to use a global `templates/` folder and a global `static/` folder.
 
@@ -35,7 +35,7 @@ Notes
 
 If you want additional app-specific templates, keep them under each app's `templates/` folder and set `APP_DIRS = True` (already enabled).
 
-WhiteNoise (serving static in production)
+## WhiteNoise (serving static in production)
 ---------------------------------------
 
 This project is configured to use WhiteNoise to serve static files in production.
