@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% load oensiee_tags %}
+
+{% block content %}
+  <ul class="worlds_view">
+    {% for world in worlds %}
+      {% if world|has_village:request.user %}
+        <li class="worlds joined">
+          <a href="{% url 'world:detail' world.id %}">{{ world.name }}</a>
+        </li>
+      {% else %}
+        <li class="worlds">
+          <a href="{% url 'world:detail' world.id %}">{{ world.name }}</a>
+        </li>
+      {% endif %}
+    {% endfor %}
+  </ul>
+{% endblock content %}
