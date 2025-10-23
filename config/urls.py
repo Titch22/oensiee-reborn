@@ -16,6 +16,7 @@ urlpatterns = [
     # ...
     # Media files
     path("world/", include("oensiee.world.urls", namespace="world")),
+    path("village/", include("oensiee.village.urls", namespace="village")),
     *static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT),
 ]
 
