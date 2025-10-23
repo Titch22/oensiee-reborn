@@ -1,7 +1,8 @@
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 
-from .models import Village
+from oensiee.village.models import Village
+
 from .models import World
 
 User = get_user_model()

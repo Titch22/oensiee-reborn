@@ -6,7 +6,8 @@ from django.shortcuts import redirect
 from django.views import View
 from django.views.generic import TemplateView
 
-from .models import Village
+from oensiee.village.models import Village
+
 from .models import World
 
 
