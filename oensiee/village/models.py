@@ -1,7 +1,10 @@
 import random
+from datetime import timedelta
 
 from django.db import models
 from django.utils.translation import gettext_lazy as _
+
+from .fixtures.buildings_base import base_buildings
 
 
 class VillageManager(models.Manager):
@@ -56,3 +59,75 @@ class Village(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.x}|{self.y}) in {self.world.name}"
+
+
+buildings_type = [(b["building"], b["building"]) for b in base_buildings]
+
+
+class ParametersBuilding(models.Model):
+    id = models.AutoField(primary_key=True)
+
+    world = models.ForeignKey(
+        "oensiee.world.World",
+        on_delete=models.CASCADE,
+        related_name="building_parameters",
+    )
+    building_type = models.CharField(
+        max_length=100,
+        choices=buildings_type,
+    )
+    max_level = models.IntegerField(default=10)
+    min_level = models.IntegerField(default=0)
+
+    # Default prices for upgrades
+    wood = models.IntegerField(default=90)
+    clay = models.IntegerField(default=80)
+    iron = models.IntegerField(default=70)
+    pop = models.IntegerField(default=5)
+
+    # Default factors for upgrades
+
+    wood_factor = models.FloatField(default=1.26)
+    clay_factor = models.FloatField(default=1.275)
+    iron_factor = models.FloatField(default=1.26)
+    pop_factor = models.FloatField(default=1.17)
+
+    base_build_time = models.DurationField(default=timedelta(minutes=10))
+    build_time_factor = models.FloatField(default=1.2)
+
+    class Meta:
+        unique_together = ("world", "building_type")
+
+    def __str__(self):
+        return f"Parameters for {self.building_type} on world {self.world.name}"
+
+
+class BaseBuilding(models.Model):
+    id = models.AutoField(primary_key=True)
+    village = models.ForeignKey(
+        Village,
+        on_delete=models.CASCADE,
+        related_name="buildings",
+    )
+
+    building_type = models.CharField(
+        max_length=100,
+        choices=buildings_type,
+        unique=True,
+    )
+
+    current_level = models.IntegerField(default=0)
+    is_updating = models.BooleanField(default=False)
+
+    class Meta:
+        unique_together = ("village", "building_type")
+        abstract = True
+
+    def get_parameters(self) -> ParametersBuilding:
+        return ParametersBuilding.objects.get(
+            world=self.village.world,
+            building_type=self.building_type,
+        )
+
+    def __str__(self):
+        return f"{self.get_building_type_display()} (Level {self.level}) in {self.village.name}"
