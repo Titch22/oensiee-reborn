@@ -2,4 +2,9 @@
 
 {% block content %}
     <p>Details of {{ village.name }}.</p>
+    <form method="post">
+        {% csrf_token %}
+        {{ village_form.as_p }}
+        <button type="submit">Save</button>
+    </form>
 {% endblock content %}
