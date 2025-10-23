@@ -95,6 +95,8 @@ class ParametersBuilding(models.Model):
     base_build_time = models.DurationField(default=timedelta(minutes=10))
     build_time_factor = models.FloatField(default=1.2)
 
+    requirements = models.JSONField(default=list)
+
     class Meta:
         unique_together = ("world", "building_type")
 
@@ -123,11 +125,23 @@ class BaseBuilding(models.Model):
         unique_together = ("village", "building_type")
         abstract = True
 
+    def __str__(self):
+        return f"{self.get_building_type_display()} - lvl {self.current_level} in {
+            self.village.name
+        }"
+
     def get_parameters(self) -> ParametersBuilding:
         return ParametersBuilding.objects.get(
             world=self.village.world,
             building_type=self.building_type,
         )
 
-    def __str__(self):
-        return f"{self.get_building_type_display()} (Level {self.level}) in {self.village.name}"
+    def get_upgrade_cost(self) -> dict[str, int]:
+        params = self.get_parameters()
+        next_level = self.current_level + 1
+        return {
+            "wood": int(params.wood * (params.wood_factor ** (next_level - 1))),
+            "clay": int(params.clay * (params.clay_factor ** (next_level - 1))),
+            "iron": int(params.iron * (params.iron_factor ** (next_level - 1))),
+            "pop": int(params.pop * (params.pop_factor ** (next_level - 1))),
+        }

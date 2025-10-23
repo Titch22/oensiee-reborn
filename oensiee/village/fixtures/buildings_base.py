@@ -28,6 +28,12 @@ base_buildings = [
         "pop_factor": 1.17,
         "base_build_time": "24:0",
         "build_time_factor": 1.2,
+        "requirements": [
+            {
+                "building": "Headquarters",
+                "level": 3,
+            },
+        ],
     },
     {
         "building": "Stable",
@@ -43,6 +49,20 @@ base_buildings = [
         "pop_factor": 1.17,
         "base_build_time": "80:0",
         "build_time_factor": 1.2,
+        "requirements": [
+            {
+                "building": "Barracks",
+                "level": 5,
+            },
+            {
+                "building": "Headquarters",
+                "level": 10,
+            },
+            {
+                "building": "Smithy",
+                "level": 3,
+            },
+        ],
     },
     {
         "building": "Workshop",
@@ -58,6 +78,16 @@ base_buildings = [
         "pop_factor": 1.17,
         "base_build_time": "80:0",
         "build_time_factor": 1.2,
+        "requirements": [
+            {
+                "building": "Headquarters",
+                "level": 10,
+            },
+            {
+                "building": "Smithy",
+                "level": 10,
+            },
+        ],
     },
     {
         "building": "Church",
@@ -118,6 +148,20 @@ base_buildings = [
         "pop_factor": 1.17,
         "base_build_time": "7824:0",
         "build_time_factor": 1.2,
+        "requirements": [
+            {
+                "building": "Headquarters",
+                "level": 20,
+            },
+            {
+                "building": "Smithy",
+                "level": 10,
+            },
+            {
+                "building": "Market",
+                "level": 10,
+            },
+        ],
     },
     {
         "building": "Smithy",
@@ -133,6 +177,16 @@ base_buildings = [
         "pop_factor": 1.17,
         "base_build_time": "80:0",
         "build_time_factor": 1.2,
+        "requirements": [
+            {
+                "building": "Headquarters",
+                "level": 5,
+            },
+            {
+                "building": "Barracks",
+                "level": 1,
+            },
+        ],
     },
     {
         "building": "Rally Point",
@@ -178,6 +232,16 @@ base_buildings = [
         "pop_factor": 1.17,
         "base_build_time": "36:0",
         "build_time_factor": 1.2,
+        "requirements": [
+            {
+                "building": "Headquarters",
+                "level": 3,
+            },
+            {
+                "building": "Warehouse",
+                "level": 2,
+            },
+        ],
     },
     {
         "building": "Timber Camp",
@@ -283,5 +347,11 @@ base_buildings = [
         "pop_factor": 1.17,
         "base_build_time": "48:0",
         "build_time_factor": 1.2,
+        "requirements": [
+            {
+                "building": "Barracks",
+                "level": 1,
+            },
+        ],
     },
 ]
