@@ -1,5 +1,5 @@
 {% extends "base.html" %}
 
 {% block content %}
-  {{ world.name }} compte actuellement {{ world.users.count }} joueur.euse.s
+  {{ world.name }} compte actuellement {{ world.get_player_count }} joueur.euse.s
 {% endblock content %}

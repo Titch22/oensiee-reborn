@@ -19,6 +19,12 @@ class World(models.Model):
     def __str__(self):
         return self.name
 
+    def player_has_village(self, user):
+        return self.villages.filter(owner=user).exists()
+
+    def get_player_count(self):
+        return self.villages.values("owner").distinct().count()
+
 
 class VillageManager(models.Manager):
     def create(self, *args, **kwargs):
