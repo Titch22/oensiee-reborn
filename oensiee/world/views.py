@@ -10,7 +10,7 @@ from .models import Village
 from .models import World
 
 
-class Home(LoginRequiredMixin, TemplateView):
+class WorldList(LoginRequiredMixin, TemplateView):
     template_name = "world/world_list.html"
 
     def get_context_data(self, **kwargs):
@@ -23,7 +23,7 @@ class Home(LoginRequiredMixin, TemplateView):
         return context
 
 
-home = Home.as_view()
+world_list = WorldList.as_view()
 
 
 class WorldView(LoginRequiredMixin, TemplateView):
