@@ -4,16 +4,18 @@ from django.contrib import admin
 from django.urls import include
 from django.urls import path
 from django.views import defaults as default_views
+from django.views.generic import TemplateView
 
 urlpatterns = [
+    path("", TemplateView.as_view(template_name="pages/home.html"), name="home"),
     path(settings.ADMIN_URL, admin.site.urls),
-    path("", include("oensiee.world.urls", namespace="world")),
     # User management
     path("users/", include("oensiee.users.urls", namespace="users")),
     path("accounts/", include("allauth.urls")),
     # Your stuff: custom urls includes go here
     # ...
     # Media files
+    path("world/", include("oensiee.world.urls", namespace="world")),
     *static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT),
 ]
 

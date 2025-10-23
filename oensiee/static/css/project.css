@@ -36,16 +36,13 @@ li.worlds {
   text-indent: -1em;
 }
 
-
 li.worlds:before {
-
   content: "🌍";
   padding-right: 5px;
 }
 
 li.worlds.joined:before {
-  content: "🏘";
-!important
+  content: "🏘" !important;
 }
 
 table.world {
@@ -80,8 +77,8 @@ a.btn {
   padding: 0 1em;
 
   /* Couleur principale (bleu ENSIIE foncé) */
-  background-color: #0D1A3C;
-  color: #C0C0C0;
+  background-color: #0d1a3c;
+  color: #c0c0c0;
 
   font-weight: 600;
   text-decoration: none;
@@ -101,8 +98,8 @@ a.btn:hover {
    * Dégradé argent vers cuivre
   background: linear-gradient(135deg, #C0C0C0, #B87333);
    */
-  background: linear-gradient(135deg, #C0C0C0, #aaaaaa);
-  color: #0D1A3C; /* contraste sur fond clair */
+  background: linear-gradient(135deg, #c0c0c0, #aaaaaa);
+  color: #0d1a3c; /* contraste sur fond clair */
   box-shadow: 0 8px 16px rgba(13, 26, 60, 0.4);
 }
 
