@@ -66,7 +66,7 @@ class WorldJoinView(LoginRequiredMixin, View):
     def get(self, request, *args, **kwargs):
         world_id = kwargs.get("id")
         world = get_object_or_404(World, id=world_id)
-        if request.user not in world.users.all():
+        if not world.users.filter(id=request.user.id).exists():
             world.users.add(request.user)
             Village.objects.create(
                 owner=request.user,
