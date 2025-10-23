@@ -8,7 +8,7 @@ from .models import User
 
 
 @receiver(m2m_changed, sender=User.worlds.through)
-def user_worlds_changed(sender, instance, action, reverse, model, pk_set, **kwargs):
+def user_worlds_changed(sender, instance, action, reverse, model, pk_set, **kwargs):  # noqa: PLR0913
     """
     Triggered when User.worlds relation changes.
 
