@@ -61,6 +61,9 @@
                 <li class="nav-item active">
                   <a class="nav-link" href="{% url 'world:world_list' %}">Liste des mondes<span class="visually-hidden">(current)</span></a>
                 </li>
+                <li class="nav-item active">
+                  <a class="nav-link" href="{% url 'village:village_list' %}">Liste des villages<span class="visually-hidden">(current)</span></a>
+                </li>
                 {% if request.user.is_authenticated %}
                   <li class="nav-item">
                     {# URL provided by django-allauth/account/urls.py #}
