@@ -29,32 +29,14 @@ home = Home.as_view()
 class WorldView(LoginRequiredMixin, TemplateView):
     template_name = "world/world_detail.html"
 
-    def dispatch(self, request, *args, **kwargs):
-        world_id = self.kwargs.get("id")
-        world = get_object_or_404(World, id=world_id)
-        if (
-            self.request.GET.get("join", False)
-            and self.request.user not in world.users.all()
-        ):
-            self.template_name = "world/world_join.html"
-            return super().dispatch(request, *args, **kwargs)
-
-        if self.request.user not in world.users.all():
-            return redirect("world:home")
-
-        return super().dispatch(request, *args, **kwargs)
-
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         world_id = self.kwargs.get("id")
         world = get_object_or_404(World, id=world_id)
-        context["world"] = world
-
-        if (
-            self.request.GET.get("join", False)
-            and self.request.user not in world.users.all()
-        ):
+        if not world.player_has_village(self.request.user):
             self.template_name = "world/world_join.html"
+
+        context["world"] = world
 
         return context
 
@@ -66,8 +48,7 @@ class WorldJoinView(LoginRequiredMixin, View):
     def get(self, request, *args, **kwargs):
         world_id = kwargs.get("id")
         world = get_object_or_404(World, id=world_id)
-        if not world.users.filter(id=request.user.id).exists():
-            world.users.add(request.user)
+        if not world.player_has_village(request.user):
             Village.objects.create(
                 owner=request.user,
                 world=world,

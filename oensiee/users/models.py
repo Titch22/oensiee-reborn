@@ -1,10 +1,7 @@
 from django.contrib.auth.models import AbstractUser
 from django.db.models import CharField
-from django.db.models import ManyToManyField
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
-
-from oensiee.world.models import World
 
 
 class User(AbstractUser):
@@ -18,8 +15,6 @@ class User(AbstractUser):
     name = CharField(_("Name of User"), blank=True, max_length=255)
     first_name = None  # type: ignore[assignment]
     last_name = None  # type: ignore[assignment]
-
-    worlds = ManyToManyField(World, related_name="users", blank=True)
 
     def get_absolute_url(self) -> str:
         """Get URL for user's detail view.

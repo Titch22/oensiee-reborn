@@ -6,7 +6,7 @@
             <tr>
                 <th>La Carte</th>
                 <th>
-                    <em>{{ world.name }}</em> compte actuellement {{ world.users.count }} joueur.euse.s
+                    <em>{{ world.name }}</em> compte actuellement {{ world.get_player_count }} joueur.euse.s
                 </th>
             </tr>
         </thead>
