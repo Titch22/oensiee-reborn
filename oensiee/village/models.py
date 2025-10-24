@@ -22,8 +22,19 @@ class VillageManager(models.Manager):
                 y=y,
             ).exists():
                 break
+        created_village = super().create(*args, x=x, y=y, **kwargs)
+        existing_buildings = [
+            Headquarters,
+            TimberCamp,
+            ClayPit,
+            IronMine,
+            Farm,
+            Warehouse,
+        ]
+        for building in existing_buildings:
+            building.objects.create(village=created_village)
 
-        return super().create(*args, x=x, y=y, **kwargs)
+        return created_village
 
 
 class Village(models.Model):
