@@ -1,0 +1,17 @@
+iron_mine = {
+    "building": "Iron Mine",
+    "max_level": 30,
+    "min_level": 0,
+    "wood": 75,
+    "clay": 65,
+    "iron": 70,
+    "pop": 10,
+    "wood_factor": 1.252,
+    "clay_factor": 1.275,
+    "iron_factor": 1.24,
+    "pop_factor": 1.17,
+    "base_build_time": "14:24",
+    "build_time_factor": 1.2,
+    "requirements": [],
+    "building_specific": {},
+}

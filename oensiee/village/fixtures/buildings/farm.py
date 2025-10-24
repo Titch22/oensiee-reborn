@@ -1,0 +1,17 @@
+farm = {
+    "building": "Farm",
+    "max_level": 30,
+    "min_level": 1,
+    "wood": 45,
+    "clay": 40,
+    "iron": 30,
+    "pop": 0,
+    "wood_factor": 1.3,
+    "clay_factor": 1.32,
+    "iron_factor": 1.29,
+    "pop_factor": 1.0,
+    "base_build_time": "16:0",
+    "build_time_factor": 1.2,
+    "requirements": [],
+    "building_specific": {},
+}

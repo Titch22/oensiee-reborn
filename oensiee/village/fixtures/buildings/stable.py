@@ -1,0 +1,21 @@
+stable = {
+    "building": "Stable",
+    "max_level": 20,
+    "min_level": 0,
+    "wood": 270,
+    "clay": 240,
+    "iron": 260,
+    "pop": 8,
+    "wood_factor": 1.26,
+    "clay_factor": 1.28,
+    "iron_factor": 1.26,
+    "pop_factor": 1.17,
+    "base_build_time": "80:0",
+    "build_time_factor": 1.2,
+    "requirements": [
+        {"building": "Barracks", "level": 5},
+        {"building": "Headquarters", "level": 10},
+        {"building": "Smithy", "level": 3},
+    ],
+    "building_specific": {},
+}
