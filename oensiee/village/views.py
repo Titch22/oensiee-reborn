@@ -38,7 +38,12 @@ class VillageDetailView(TemplateView):
         context = super().get_context_data(**kwargs)
         village_id = self.kwargs.get("village_id")
         world_id = self.kwargs.get("world_id")
-        village = get_object_or_404(Village, id=village_id, world__id=world_id)
+        village = get_object_or_404(
+            Village,
+            id=village_id,
+            world__id=world_id,
+            owner=self.request.user,
+        )
         context["village"] = village
         village_form = VillageNameForm(instance=village)
         context["village_form"] = village_form

@@ -2,6 +2,11 @@
 
 {% block content %}
     <p>Details of {{ village.name }}.</p>
+    <h1>Batiments</h1>
+    <ul>
+        {% for building in village.get_buildings.values %}<li>{{ building }}</li>{% endfor %}
+    </ul>
+    <h2>Modifier le nom du village</h2>
     <form method="post">
         {% csrf_token %}
         {{ village_form.as_p }}

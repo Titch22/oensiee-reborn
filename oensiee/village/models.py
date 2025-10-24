@@ -35,6 +35,9 @@ class VillageManager(models.Manager):
 
         return created_village
 
+    def get_queryset(self):
+        return super().get_queryset().select_related("world", "owner")
+
 
 class Village(models.Model):
     # Keys
@@ -69,6 +72,21 @@ class Village(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.x}|{self.y}) in {self.world.name}"
+
+    def get_buildings(self) -> dict[str, "BaseBuilding"]:
+        buildings = {}
+        building_types = [
+            Headquarters,
+            TimberCamp,
+            ClayPit,
+            IronMine,
+            Farm,
+            Warehouse,
+        ]
+        for building_type in building_types:
+            building = building_type.objects.get(village=self)
+            buildings[building_type.__name__] = building
+        return buildings
 
 
 class BaseBuildingManager(models.Manager):
@@ -105,9 +123,7 @@ class BaseBuilding(models.Model):
         abstract = True
 
     def __str__(self):
-        return f"{self.get_building_type_display()} - lvl {self.current_level} in {
-            self.village.name
-        }"
+        return f"{self.building_type} - lvl {self.current_level} in {self.village.name}"
 
     def get_parameters(self) -> ParametersBuilding:
         return self.village.world.building_parameters.get(
