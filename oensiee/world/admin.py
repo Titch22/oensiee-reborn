@@ -20,11 +20,3 @@ class WorldAdmin(admin.ModelAdmin):
     list_display = ("id", "name", "width", "height", "speed_multiplier")
     inlines = (VillageInline,)
     search_fields = ("name",)
-
-
-@admin.register(Village)
-class VillageAdmin(admin.ModelAdmin):
-    list_display = ("id", "name", "world", "x", "y", "owner")
-    list_filter = ("world",)
-    raw_id_fields = ("owner",)
-    search_fields = ("name",)
