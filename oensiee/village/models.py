@@ -1,10 +1,9 @@
 import random
-from datetime import timedelta
 
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-from .fixtures.buildings import base_buildings as BASE_BUILDINGS
+from oensiee.world.models import ParametersBuilding
 
 
 class VillageManager(models.Manager):
@@ -72,49 +71,6 @@ class Village(models.Model):
         return f"{self.name} ({self.x}|{self.y}) in {self.world.name}"
 
 
-buildings_type = [(b, BASE_BUILDINGS[b]["building"]) for b in BASE_BUILDINGS]
-
-
-class ParametersBuilding(models.Model):
-    id = models.AutoField(primary_key=True)
-
-    world = models.ForeignKey(
-        "world.World",
-        on_delete=models.CASCADE,
-        related_name="building_parameters",
-    )
-    building_type = models.CharField(
-        max_length=100,
-        choices=buildings_type,
-    )
-    max_level = models.IntegerField(default=10)
-    min_level = models.IntegerField(default=0)
-
-    # Default prices for upgrades
-    wood = models.IntegerField(default=90)
-    clay = models.IntegerField(default=80)
-    iron = models.IntegerField(default=70)
-    pop = models.IntegerField(default=5)
-
-    # Default factors for upgrades
-
-    wood_factor = models.FloatField(default=1.26)
-    clay_factor = models.FloatField(default=1.275)
-    iron_factor = models.FloatField(default=1.26)
-    pop_factor = models.FloatField(default=1.17)
-
-    base_build_time = models.DurationField(default=timedelta(minutes=10))
-    build_time_factor = models.FloatField(default=1.2)
-
-    requirements = models.JSONField(default=list)
-
-    class Meta:
-        unique_together = ("world", "building_type")
-
-    def __str__(self):
-        return f"Parameters for {self.building_type} on world {self.world.name}"
-
-
 class BaseBuildingManager(models.Manager):
     def get_queryset(self):
         return super().get_queryset().select_related("village")
@@ -136,7 +92,6 @@ class BaseBuilding(models.Model):
 
     building_type = models.CharField(
         max_length=100,
-        choices=buildings_type,
         editable=False,
     )
 
@@ -155,8 +110,7 @@ class BaseBuilding(models.Model):
         }"
 
     def get_parameters(self) -> ParametersBuilding:
-        return ParametersBuilding.objects.get(
-            world=self.village.world,
+        return self.village.world.building_parameters.get(
             building_type=self.building_type,
         )
 
@@ -174,7 +128,6 @@ class BaseBuilding(models.Model):
 class Headquarters(BaseBuilding):
     building_type = models.CharField(
         max_length=100,
-        choices=buildings_type,
         default="headquarters",
         editable=False,
     )
@@ -183,7 +136,6 @@ class Headquarters(BaseBuilding):
 class TimberCamp(BaseBuilding):
     building_type = models.CharField(
         max_length=100,
-        choices=buildings_type,
         default="timber_camp",
         editable=False,
     )
@@ -192,7 +144,6 @@ class TimberCamp(BaseBuilding):
 class ClayPit(BaseBuilding):
     building_type = models.CharField(
         max_length=100,
-        choices=buildings_type,
         default="clay_pit",
         editable=False,
     )
@@ -201,7 +152,6 @@ class ClayPit(BaseBuilding):
 class IronMine(BaseBuilding):
     building_type = models.CharField(
         max_length=100,
-        choices=buildings_type,
         default="iron_mine",
         editable=False,
     )
@@ -210,7 +160,6 @@ class IronMine(BaseBuilding):
 class Farm(BaseBuilding):
     building_type = models.CharField(
         max_length=100,
-        choices=buildings_type,
         default="farm",
         editable=False,
     )
@@ -219,7 +168,6 @@ class Farm(BaseBuilding):
 class Warehouse(BaseBuilding):
     building_type = models.CharField(
         max_length=100,
-        choices=buildings_type,
         default="warehouse",
         editable=False,
     )
