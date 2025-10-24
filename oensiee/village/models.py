@@ -4,7 +4,7 @@ from datetime import timedelta
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-from .fixtures.buildings_base import base_buildings
+from .fixtures.buildings import base_buildings as BASE_BUILDINGS
 
 
 class VillageManager(models.Manager):
@@ -61,14 +61,14 @@ class Village(models.Model):
         return f"{self.name} ({self.x}|{self.y}) in {self.world.name}"
 
 
-buildings_type = [(b["building"], b["building"]) for b in base_buildings]
+buildings_type = [(b, BASE_BUILDINGS[b]["building"]) for b in BASE_BUILDINGS]
 
 
 class ParametersBuilding(models.Model):
     id = models.AutoField(primary_key=True)
 
     world = models.ForeignKey(
-        "oensiee.world.World",
+        "world.World",
         on_delete=models.CASCADE,
         related_name="building_parameters",
     )
@@ -104,22 +104,35 @@ class ParametersBuilding(models.Model):
         return f"Parameters for {self.building_type} on world {self.world.name}"
 
 
+class BaseBuildingManager(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().select_related("village")
+
+    def create(self, *args, **kwargs):
+        obj = super().create(*args, **kwargs)
+        parameters = obj.get_parameters()
+        obj.current_level = parameters.min_level
+        obj.save()
+        return obj
+
+
 class BaseBuilding(models.Model):
     id = models.AutoField(primary_key=True)
-    village = models.ForeignKey(
+    village = models.OneToOneField(
         Village,
         on_delete=models.CASCADE,
-        related_name="buildings",
     )
 
     building_type = models.CharField(
         max_length=100,
         choices=buildings_type,
-        unique=True,
+        editable=False,
     )
 
     current_level = models.IntegerField(default=0)
     is_updating = models.BooleanField(default=False)
+
+    objects = BaseBuildingManager()
 
     class Meta:
         unique_together = ("village", "building_type")
@@ -145,3 +158,57 @@ class BaseBuilding(models.Model):
             "iron": int(params.iron * (params.iron_factor ** (next_level - 1))),
             "pop": int(params.pop * (params.pop_factor ** (next_level - 1))),
         }
+
+
+class Headquarters(BaseBuilding):
+    building_type = models.CharField(
+        max_length=100,
+        choices=buildings_type,
+        default="headquarters",
+        editable=False,
+    )
+
+
+class TimberCamp(BaseBuilding):
+    building_type = models.CharField(
+        max_length=100,
+        choices=buildings_type,
+        default="timber_camp",
+        editable=False,
+    )
+
+
+class ClayPit(BaseBuilding):
+    building_type = models.CharField(
+        max_length=100,
+        choices=buildings_type,
+        default="clay_pit",
+        editable=False,
+    )
+
+
+class IronMine(BaseBuilding):
+    building_type = models.CharField(
+        max_length=100,
+        choices=buildings_type,
+        default="iron_mine",
+        editable=False,
+    )
+
+
+class Farm(BaseBuilding):
+    building_type = models.CharField(
+        max_length=100,
+        choices=buildings_type,
+        default="farm",
+        editable=False,
+    )
+
+
+class Warehouse(BaseBuilding):
+    building_type = models.CharField(
+        max_length=100,
+        choices=buildings_type,
+        default="warehouse",
+        editable=False,
+    )
