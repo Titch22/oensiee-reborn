@@ -1,9 +1,24 @@
 from django.db import models
 from django.utils.timezone import timedelta
 
+from oensiee.world.helpers import map_building_type_to_fixture
+
 from .fixtures.buildings import base_buildings
 
 buildings_type = [(key, base_buildings[key]["building"]) for key in base_buildings]
+
+
+class WorldManager(models.Manager):
+    def create(self, *args, **kwargs):
+        obj = super().create(*args, **kwargs)
+        print("Creating default building parameters for world", obj.name)
+        for building_type in base_buildings:
+            ParametersBuilding.objects.get_or_create(
+                world=obj,
+                building_type=building_type,
+                defaults=map_building_type_to_fixture(building_type),
+            )
+        return obj
 
 
 class World(models.Model):
@@ -17,6 +32,8 @@ class World(models.Model):
 
     width = models.IntegerField()
     height = models.IntegerField()
+
+    objects = WorldManager()
 
     def __str__(self):
         return self.name
@@ -60,6 +77,7 @@ class ParametersBuilding(models.Model):
     build_time_factor = models.FloatField(default=1.2)
 
     requirements = models.JSONField(default=list)
+    building_specific = models.JSONField(default=dict)
 
     class Meta:
         unique_together = ("world", "building_type")
