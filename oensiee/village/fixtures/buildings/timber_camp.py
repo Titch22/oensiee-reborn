@@ -13,5 +13,8 @@ timber_camp = {
     "base_build_time": "12:0",
     "build_time_factor": 1.2,
     "requirements": [],
-    "building_specific": {},
+    "building_specific": {
+        "base_production": 30,
+        "production_factor": 1.16,
+    },
 }

@@ -13,5 +13,8 @@ iron_mine = {
     "base_build_time": "14:24",
     "build_time_factor": 1.2,
     "requirements": [],
-    "building_specific": {},
+    "building_specific": {
+        "base_production": 30,
+        "production_factor": 1.16,
+    },
 }

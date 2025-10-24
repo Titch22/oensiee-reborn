@@ -13,5 +13,8 @@ farm = {
     "base_build_time": "16:0",
     "build_time_factor": 1.2,
     "requirements": [],
-    "building_specific": {},
+    "building_specific": {
+        "base_population": 240,
+        "pop_growth_factor": 1.17,
+    },
 }

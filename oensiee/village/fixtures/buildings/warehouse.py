@@ -13,5 +13,8 @@ warehouse = {
     "base_build_time": "13:36",
     "build_time_factor": 1.2,
     "requirements": [],
-    "building_specific": {},
+    "building_specific": {
+        "base_capacity": 1000,
+        "capacity_factor": 1.229,
+    },
 }
