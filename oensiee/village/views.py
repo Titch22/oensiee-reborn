@@ -58,43 +58,7 @@ class VillageDetailView(TemplateView, VillageMixin):
         context["rows"] = [
             building.build_table_row() for building in village.get_buildings().values()
         ]
-        context["columns"] = [
-            {
-                "label": "Building",
-                "key": "building_type",
-            },
-            {
-                "label": "Level",
-                "key": "current_level",
-            },
-            {
-                "label": "Wood",
-                "key": "wood",
-            },
-            {
-                "label": "Clay",
-                "key": "clay",
-            },
-            {
-                "label": "Iron",
-                "key": "iron",
-            },
-            {
-                "label": "Pop",
-                "key": "pop",
-            },
-            {
-                "label": "Upgrade Time",
-                "key": "upgrade_time",
-            },
-            {
-                "label": "Actions",
-                "key": "upgrade_button",
-            },
-        ]
-        print(context["columns"])
-        for row in context["rows"]:
-            print(row)
+        context["columns"] = village.build_table_columns()
         return context
 
 

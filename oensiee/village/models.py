@@ -95,6 +95,42 @@ class Village(models.Model):
         buildings = self.get_buildings()
         return buildings.get(building_type, None)
 
+    def build_table_columns(self):
+        return [
+            {
+                "label": "Building",
+                "key": "building_type",
+            },
+            {
+                "label": "Level",
+                "key": "current_level",
+            },
+            {
+                "label": "Wood",
+                "key": "wood",
+            },
+            {
+                "label": "Clay",
+                "key": "clay",
+            },
+            {
+                "label": "Iron",
+                "key": "iron",
+            },
+            {
+                "label": "Pop",
+                "key": "pop",
+            },
+            {
+                "label": "Upgrade Time",
+                "key": "upgrade_time",
+            },
+            {
+                "label": "Actions",
+                "key": "upgrade_button",
+            },
+        ]
+
 
 class BaseBuildingManager(models.Manager):
     def get_queryset(self):
