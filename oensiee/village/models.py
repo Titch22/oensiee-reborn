@@ -1,8 +1,11 @@
 import random
 
 from django.db import models
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
+from oensiee.village.helpers import get_display_link
+from oensiee.village.helpers import get_display_text
 from oensiee.world.models import ParametersBuilding
 
 
@@ -88,6 +91,10 @@ class Village(models.Model):
             buildings[building_type.__name__] = building
         return buildings
 
+    def get_building(self, building_type: str) -> "BaseBuilding | None":
+        buildings = self.get_buildings()
+        return buildings.get(building_type, None)
+
 
 class BaseBuildingManager(models.Manager):
     def get_queryset(self):
@@ -138,6 +145,25 @@ class BaseBuilding(models.Model):
             "clay": int(params.clay * (params.clay_factor ** (next_level - 1))),
             "iron": int(params.iron * (params.iron_factor ** (next_level - 1))),
             "pop": int(params.pop * (params.pop_factor ** (next_level - 1))),
+            "time": "IMPLEMENT ME",
+        }
+
+    def build_table_row(self) -> dict[str, int]:
+        return {
+            "building_type": get_display_text(self.building_type),
+            "current_level": get_display_text(self.current_level),
+            "wood": get_display_text(self.get_upgrade_cost().get("wood", 0)),
+            "clay": get_display_text(self.get_upgrade_cost().get("clay", 0)),
+            "iron": get_display_text(self.get_upgrade_cost().get("iron", 0)),
+            "pop": get_display_text(self.get_upgrade_cost().get("pop", 0)),
+            "upgrade_time": get_display_text("TODO"),
+            "upgrade_button": get_display_link(
+                reverse(
+                    "village:upgrade",
+                    args=[self.village.world.id, self.village.id, self.building_type],
+                ),
+                "Upgrade",
+            ),
         }
 
 
