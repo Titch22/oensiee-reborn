@@ -44,6 +44,10 @@ class World(models.Model):
     def get_player_count(self):
         return self.villages.values("owner").distinct().count()
 
+    def tick(self):
+        for village in self.villages.all():
+            village.tick()
+
 
 class ParametersBuilding(models.Model):
     id = models.AutoField(primary_key=True)

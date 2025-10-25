@@ -55,10 +55,10 @@ class Village(models.Model):
     x = models.IntegerField(blank=True)
     y = models.IntegerField(blank=True)
     # Resources
-    wood = models.IntegerField(default=10, verbose_name=_("wood"))
-    iron = models.IntegerField(default=10, verbose_name=_("iron"))
-    clay = models.IntegerField(default=10, verbose_name=_("clay"))
-    food = models.IntegerField(default=10, verbose_name=_("max_pop"))
+    wood = models.FloatField(default=10, verbose_name=_("wood"))
+    iron = models.FloatField(default=10, verbose_name=_("iron"))
+    clay = models.FloatField(default=10, verbose_name=_("clay"))
+    food = models.FloatField(default=10, verbose_name=_("max_pop"))
     population = models.IntegerField(default=100, verbose_name=_("curr_pop"))
 
     owner = models.ForeignKey(
@@ -75,6 +75,11 @@ class Village(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.x}|{self.y}) in {self.world.name}"
+
+    def tick(self):
+        buildings = self.get_buildings()
+        for building in buildings.values():
+            building.tick()
 
     def get_buildings(self) -> dict[str, "BaseBuilding"]:
         buildings = {}
@@ -168,6 +173,10 @@ class BaseBuilding(models.Model):
     def __str__(self):
         return f"{self.building_type} - lvl {self.current_level} in {self.village.name}"
 
+    def tick(self):
+        # Will be implemented in child classes, if needed
+        pass
+
     def get_parameters(self) -> ParametersBuilding:
         return self.village.world.building_parameters.get(
             building_type=self.building_type,
@@ -211,7 +220,45 @@ class Headquarters(BaseBuilding):
     )
 
 
-class TimberCamp(BaseBuilding):
+class BaseProductionBuilding:
+    def tick(self):
+        params = self.get_parameters()
+        base_production = getattr(params, "building_specific", {}).get(
+            "base_production",
+            0,
+        )
+
+        production_factor = getattr(params, "building_specific", {}).get(
+            "production_factor",
+            0,
+        )
+
+        production_amount_per_hour = int(
+            base_production + production_factor ** (self.current_level),
+        )
+
+        # Could be a global env variable
+        ticks_per_hour = 60
+        production_amount = round(
+            production_amount_per_hour / ticks_per_hour,
+            2,
+        )  # 1 each minute
+
+        if self.building_type == "timber_camp":
+            Village.objects.filter(id=self.village.id).update(
+                wood=models.F("wood") + production_amount,
+            )
+        elif self.building_type == "clay_pit":
+            Village.objects.filter(id=self.village.id).update(
+                clay=models.F("clay") + production_amount,
+            )
+        elif self.building_type == "iron_mine":
+            Village.objects.filter(id=self.village.id).update(
+                iron=models.F("iron") + production_amount,
+            )
+
+
+class TimberCamp(BaseProductionBuilding, BaseBuilding):
     building_type = models.CharField(
         max_length=100,
         default="timber_camp",
@@ -219,7 +266,7 @@ class TimberCamp(BaseBuilding):
     )
 
 
-class ClayPit(BaseBuilding):
+class ClayPit(BaseProductionBuilding, BaseBuilding):
     building_type = models.CharField(
         max_length=100,
         default="clay_pit",
@@ -227,7 +274,7 @@ class ClayPit(BaseBuilding):
     )
 
 
-class IronMine(BaseBuilding):
+class IronMine(BaseProductionBuilding, BaseBuilding):
     building_type = models.CharField(
         max_length=100,
         default="iron_mine",
