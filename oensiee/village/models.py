@@ -9,7 +9,8 @@ from django.utils.translation import gettext_lazy as _
 from oensiee.village.helpers import format_timedelta
 from oensiee.village.helpers import get_display_link
 from oensiee.village.helpers import get_display_text
-from oensiee.world.models import ParametersBuilding
+from oensiee.world.fixtures.buildings import BUILDING_PARAMETERS
+from oensiee.world.fixtures.buildings import BuildingParameters
 
 BUILDING_NAMES = {
     "headquarters": _("Headquarters"),
@@ -193,10 +194,8 @@ class BaseBuilding(models.Model):
         # Will be implemented in child classes, if needed
         pass
 
-    def get_parameters(self) -> ParametersBuilding:
-        return self.village.world.building_parameters.get(
-            building_type=self.building_type,
-        )
+    def get_parameters(self) -> BuildingParameters:
+        return BUILDING_PARAMETERS[self.building_type]
 
     def get_upgrade_cost(self) -> dict[str, int]:
         params = self.get_parameters()
