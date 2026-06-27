@@ -1,7 +1,9 @@
 import random
+from datetime import timedelta
 
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from oensiee.village.helpers import get_display_link
@@ -122,6 +124,13 @@ class Village(models.Model):
         buildings = self.get_buildings()
         return buildings.get(building_type, None)
 
+    def get_building_by_type(self, building_type: str) -> "BaseBuilding | None":
+        """Look up a building by its building_type slug (e.g. 'headquarters')."""
+        for building in self.get_buildings().values():
+            if building.building_type == building_type:
+                return building
+        return None
+
     def build_table_columns(self):
         return [
             {"label": _("Building"), "key": "building_type"},
@@ -160,7 +169,8 @@ class BaseBuilding(models.Model):
     )
 
     current_level = models.IntegerField(default=0)
-    is_updating = models.BooleanField(default=False)
+    is_upgrading = models.BooleanField(default=False)
+    upgrade_finished_time = models.DateTimeField(null=True, blank=True)
 
     objects = BaseBuildingManager()
 
@@ -191,8 +201,110 @@ class BaseBuilding(models.Model):
             "time": "IMPLEMENT ME",
         }
 
-    def build_table_row(self) -> dict[str, int]:
-        upgrade_cost = self.get_upgrade_cost()
+    def get_build_time(self) -> timedelta:
+        """Build duration for upgrading to next level, scaled by world speed."""
+        params = self.get_parameters()
+        speed = self.village.world.speed_multiplier or 1
+        raw = params.base_build_time * (params.build_time_factor ** self.current_level)
+        return raw / speed
+
+    def can_upgrade(self) -> tuple[bool, str]:
+        """Check whether this building can be upgraded.
+
+        Returns (True, "") on success, or (False, reason_key) on failure.
+        Reason keys: already_upgrading | max_level | not_enough_wood |
+                     not_enough_clay | not_enough_iron | not_enough_population |
+                     requirement_<type>_<level>
+        """
+        if self.is_upgrading:
+            return False, "already_upgrading"
+
+        params = self.get_parameters()
+
+        if self.current_level >= params.max_level:
+            return False, "max_level"
+
+        cost = self.get_upgrade_cost()
+        village = self.village
+
+        if village.wood < cost["wood"]:
+            return False, "not_enough_wood"
+        if village.clay < cost["clay"]:
+            return False, "not_enough_clay"
+        if village.iron < cost["iron"]:
+            return False, "not_enough_iron"
+
+        # Population check: next level's upkeep must fit within Farm capacity
+        farm = village.get_building_by_type("farm")
+        farm_capacity = farm.get_capacity() if farm else 0
+        if village.population + cost["pop"] > farm_capacity:
+            return False, "not_enough_population"
+
+        # Building requirements (e.g. HQ must be level 3 before Barracks)
+        for req in params.requirements:
+            req_building = village.get_building_by_type(req["building"])
+            if not req_building or req_building.current_level < req["level"]:
+                return False, f"requirement_{req['building']}_{req['level']}"
+
+        return True, ""
+
+    def do_upgrade(self) -> None:
+        """Deduct resources, mark as upgrading, and schedule the Celery completion task.
+
+        Caller must verify can_upgrade() first.
+        """
+        from oensiee.village.tasks import complete_building_upgrade  # lazy to avoid circular import
+
+        cost = self.get_upgrade_cost()
+        finish_time = timezone.now() + self.get_build_time()
+
+        Village.objects.filter(id=self.village.id).update(
+            wood=models.F("wood") - cost["wood"],
+            clay=models.F("clay") - cost["clay"],
+            iron=models.F("iron") - cost["iron"],
+            population=models.F("population") + cost["pop"],
+        )
+
+        self.is_upgrading = True
+        self.upgrade_finished_time = finish_time
+        self.save(update_fields=["is_upgrading", "upgrade_finished_time"])
+
+        complete_building_upgrade.apply_async(
+            args=[self.__class__.__name__, self.id],
+            eta=finish_time,
+        )
+
+    def build_table_row(self) -> dict:
+        dash = {"wood": "—", "clay": "—", "iron": "—", "pop": "—"}
+
+        if self.is_upgrading:
+            remaining = self.upgrade_finished_time - timezone.now()
+            total_secs = max(0, int(remaining.total_seconds()))
+            mins, secs = divmod(total_secs, 60)
+            return {
+                "building_type": get_display_text(BUILDING_NAMES.get(self.building_type, self.building_type)),
+                "current_level": get_display_text(self.current_level),
+                **{k: get_display_text(v) for k, v in dash.items()},
+                "upgrade_time": get_display_text(f"{mins}:{secs:02d}"),
+                "upgrade_button": get_display_text(_("Upgrading…")),
+            }
+
+        params = self.get_parameters()
+        at_max = self.current_level >= params.max_level
+
+        if at_max:
+            upgrade_cost = dash
+            upgrade_cell = get_display_text(_("Max"))
+        else:
+            upgrade_cost = self.get_upgrade_cost()
+            upgrade_cell = get_display_link(
+                reverse(
+                    "village:upgrade",
+                    args=[self.village.world.id, self.village.id, self.building_type],
+                ),
+                _("Upgrade"),
+            )
+
         return {
             "building_type": get_display_text(BUILDING_NAMES.get(self.building_type, self.building_type)),
             "current_level": get_display_text(self.current_level),
@@ -200,14 +312,8 @@ class BaseBuilding(models.Model):
             "clay": get_display_text(upgrade_cost.get("clay", 0)),
             "iron": get_display_text(upgrade_cost.get("iron", 0)),
             "pop": get_display_text(upgrade_cost.get("pop", 0)),
-            "upgrade_time": get_display_text(_("TODO")),
-            "upgrade_button": get_display_link(
-                reverse(
-                    "village:upgrade",
-                    args=[self.village.world.id, self.village.id, self.building_type],
-                ),
-                _("Upgrade"),
-            ),
+            "upgrade_time": get_display_text(self.get_build_time()),
+            "upgrade_button": upgrade_cell,
         }
 
 
@@ -287,6 +393,15 @@ class Farm(BaseBuilding):
         default="farm",
         editable=False,
     )
+
+    def get_capacity(self) -> int:
+        """Population capacity at current level. Formula: base * factor^(level-1)."""
+        params = self.get_parameters()
+        base = params.building_specific.get("base_population", 240)
+        factor = params.building_specific.get("pop_growth_factor", 1.17)
+        if self.current_level <= 0:
+            return 0
+        return int(base * factor ** (self.current_level - 1))
 
 
 class Warehouse(BaseBuilding):
