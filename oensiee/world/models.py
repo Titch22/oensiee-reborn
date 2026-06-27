@@ -72,7 +72,7 @@ class World(models.Model):
         return self.villages.filter(owner=user).exists()
 
     def get_player_count(self):
-        return self.villages.values("owner").distinct().count()
+        return self.villages.filter(owner__isnull=False).values("owner").distinct().count()
 
     def tick(self):
         for village in self.villages.all():
