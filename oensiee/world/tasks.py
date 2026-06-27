@@ -41,15 +41,9 @@ def tick_world(world_id: int) -> None:
 def game_tick() -> None:
     """Main game loop, fired every tick by Celery Beat.
 
-    Two responsibilities per execution:
-
     1. Resource production — call tick() on every building in every village
        so that timber camps, clay pits and iron mines credit their output.
 
-    2. Upgrade completion — find every building whose upgrade deadline has
-       passed (is_upgrading=True, upgrade_finished_time <= now) and atomically
-       increment its level. This acts as a reliable safety net on top of the
-       individual eta-based tasks scheduled by do_upgrade().
     """
     building_classes = _get_building_classes()
 
@@ -58,21 +52,3 @@ def game_tick() -> None:
     for world_id in world_ids:
         tick_world(world_id)
     logger.debug("game_tick: triggered tick for %d world(s)", len(world_ids))
-
-    # ── 2. Complete overdue building upgrades ───────────────────────────────
-    now = timezone.now()
-    total_completed = 0
-
-    for building_class in building_classes:
-        completed = building_class.objects.filter(
-            is_upgrading=True,
-            upgrade_finished_time__lte=now,
-        ).update(
-            current_level=db_models.F("current_level") + 1,
-            is_upgrading=False,
-            upgrade_finished_time=None,
-        )
-        total_completed += completed
-
-    if total_completed:
-        logger.info("game_tick: completed %d building upgrade(s)", total_completed)

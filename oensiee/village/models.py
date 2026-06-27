@@ -82,8 +82,6 @@ class Village(models.Model):
     wood = models.FloatField(default=10, verbose_name=_("wood"))
     iron = models.FloatField(default=10, verbose_name=_("iron"))
     clay = models.FloatField(default=10, verbose_name=_("clay"))
-    food = models.FloatField(default=10, verbose_name=_("max_pop"))
-    population = models.IntegerField(default=240, verbose_name=_("curr_pop"))
 
     owner = models.ForeignKey(
         "users.User",
@@ -130,6 +128,15 @@ class Village(models.Model):
             if building.building_type == building_type:
                 return building
         return None
+
+    def get_population(self) -> int:
+        """Sum of population upkeep across all buildings at their current level."""
+        total = 0
+        for building in self.get_buildings().values():
+            if building.current_level > 0:
+                params = building.get_parameters()
+                total += int(params.pop * (params.pop_factor ** (building.current_level - 1)))
+        return total
 
     def build_table_columns(self):
         return [
@@ -198,7 +205,6 @@ class BaseBuilding(models.Model):
             "clay": int(params.clay * (params.clay_factor ** (next_level - 1))),
             "iron": int(params.iron * (params.iron_factor ** (next_level - 1))),
             "pop": int(params.pop * (params.pop_factor ** (next_level - 1))),
-            "time": "IMPLEMENT ME",
         }
 
     def get_build_time(self) -> timedelta:
@@ -237,7 +243,7 @@ class BaseBuilding(models.Model):
         # Population check: next level's upkeep must fit within Farm capacity
         farm = village.get_building_by_type("farm")
         farm_capacity = farm.get_capacity() if farm else 0
-        if village.population + cost["pop"] > farm_capacity:
+        if village.get_population() + cost["pop"] > farm_capacity:
             return False, "not_enough_population"
 
         # Building requirements (e.g. HQ must be level 3 before Barracks)
@@ -262,19 +268,20 @@ class BaseBuilding(models.Model):
             wood=models.F("wood") - cost["wood"],
             clay=models.F("clay") - cost["clay"],
             iron=models.F("iron") - cost["iron"],
-            population=models.F("population") + cost["pop"],
         )
 
         self.is_upgrading = True
         self.upgrade_finished_time = finish_time
         self.save(update_fields=["is_upgrading", "upgrade_finished_time"])
 
+        # Schedule the upgrade for finish_time
+
         complete_building_upgrade.apply_async(
             args=[self.__class__.__name__, self.id],
             eta=finish_time,
         )
 
-    def build_table_row(self) -> dict:
+    def build_table_row(self, farm_capacity: int = 0, current_population: int = 0) -> dict:
         dash = {"wood": "—", "clay": "—", "iron": "—", "pop": "—"}
 
         if self.is_upgrading:
@@ -293,25 +300,58 @@ class BaseBuilding(models.Model):
         at_max = self.current_level >= params.max_level
 
         if at_max:
-            upgrade_cost = dash
-            upgrade_cell = get_display_text(_("Max"))
-        else:
-            upgrade_cost = self.get_upgrade_cost()
+            return {
+                "building_type": get_display_text(BUILDING_NAMES.get(self.building_type, self.building_type)),
+                "current_level": get_display_text(self.current_level),
+                **{k: get_display_text(v) for k, v in dash.items()},
+                "upgrade_time": get_display_text("—"),
+                "upgrade_button": get_display_text(_("Max")),
+            }
+
+        cost = self.get_upgrade_cost()
+        village = self.village
+
+        wood_ok = village.wood >= cost["wood"]
+        clay_ok = village.clay >= cost["clay"]
+        iron_ok = village.iron >= cost["iron"]
+        pop_ok = (current_population + cost["pop"]) <= farm_capacity
+
+        can = wood_ok and clay_ok and iron_ok and pop_ok
+
+        if can:
             upgrade_cell = get_display_link(
                 reverse(
                     "village:upgrade",
-                    args=[self.village.world.id, self.village.id, self.building_type],
+                    args=[village.world.id, village.id, self.building_type],
                 ),
                 _("Upgrade"),
             )
+        else:
+            missing = []
+            if not wood_ok:
+                missing.append(str(_("wood")))
+            if not clay_ok:
+                missing.append(str(_("clay")))
+            if not iron_ok:
+                missing.append(str(_("iron")))
+            if not pop_ok:
+                missing.append(str(_("population")))
+            upgrade_cell = {
+                "label": str(_("Upgrade")),
+                "disabled": True,
+                "tooltip": str(_("Missing: ")) + ", ".join(missing),
+            }
+
+        def cost_cell(value, ok):
+            return {"label": value, "css_class": "" if ok else "cost-insufficient"}
 
         return {
             "building_type": get_display_text(BUILDING_NAMES.get(self.building_type, self.building_type)),
             "current_level": get_display_text(self.current_level),
-            "wood": get_display_text(upgrade_cost.get("wood", 0)),
-            "clay": get_display_text(upgrade_cost.get("clay", 0)),
-            "iron": get_display_text(upgrade_cost.get("iron", 0)),
-            "pop": get_display_text(upgrade_cost.get("pop", 0)),
+            "wood": cost_cell(cost["wood"], wood_ok),
+            "clay": cost_cell(cost["clay"], clay_ok),
+            "iron": cost_cell(cost["iron"], iron_ok),
+            "pop": cost_cell(cost["pop"], pop_ok),
             "upgrade_time": get_display_text(self.get_build_time()),
             "upgrade_button": upgrade_cell,
         }

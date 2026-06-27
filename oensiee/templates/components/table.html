@@ -16,16 +16,16 @@
             {% for row in rows %}
                 <tr class="{{ row.class|default:'' }}">
                     {% for column in columns %}
-                        {% with key=column.key %}
-                            <td class="{{ column.class|default:'' }}">
-                                {% with value=row|get_key:key %}
-                                    {% if value.href %}
-                                        <a href="{{ value.href }}">{{ value.label|default:'' }}</a>
-                                    {% else %}
-                                        {{ value.label|default:'' }}
-                                    {% endif %}
-                                </td>
-                            {% endwith %}
+                        {% with key=column.key value=row|get_key:column.key %}
+                            <td class="{{ column.class|default:'' }} {{ value.css_class|default:'' }}">
+                                {% if value.href %}
+                                    <a href="{{ value.href }}">{{ value.label|default:'' }}</a>
+                                {% elif value.disabled %}
+                                    <span class="upgrade-disabled" title="{{ value.tooltip|default:'' }}">{{ value.label|default:'' }}</span>
+                                {% else %}
+                                    {{ value.label|default:'' }}
+                                {% endif %}
+                            </td>
                         {% endwith %}
                     {% endfor %}
                 </tr>

@@ -33,9 +33,9 @@
     </div>
     <div class="resource-item resource-bar-pop">
       <div class="resource-label"><span class="resource-icon">👥</span>{% translate "Population" %}</div>
-      <div class="resource-value">{{ village.population }} / {{ village.food|floatformat:0 }}</div>
+      <div class="resource-value">{{ current_population }} / {{ farm_capacity }}</div>
       <div class="progress" style="height:5px;">
-        <div class="progress-bar" role="progressbar" style="width:{{ village.population|percentage:village.food }}%"></div>
+        <div class="progress-bar" role="progressbar" style="width:{{ current_population|percentage:farm_capacity }}%"></div>
       </div>
     </div>
   </div>

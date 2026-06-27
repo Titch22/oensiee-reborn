@@ -74,7 +74,7 @@ class WarehouseInline(BaseBuildingInline):
 class VillageAdmin(admin.ModelAdmin):
     list_display = pick_available_fields(
         Village,
-        ("id", "name", "owner", "population", "created_at"),
+        ("id", "name", "owner", "created_at"),
     )
     search_fields = list(pick_available_fields(Village, ("name", "owner")))
     list_filter = list(pick_available_fields(Village, ("owner",)))

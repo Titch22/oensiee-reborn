@@ -236,6 +236,20 @@ a.btn:active {
   color: #2c1810;
 }
 
+/* Resource cost cells — insufficient resources */
+.table.buildings-table tbody td.cost-insufficient {
+  color: #b22222;
+  font-weight: 700;
+}
+
+/* Upgrade button — disabled state */
+.upgrade-disabled {
+  color: #6c757d;
+  opacity: 0.6;
+  cursor: not-allowed;
+  font-style: italic;
+}
+
 /* Rename section */
 .rename-section h3 {
   color: #2c1810;

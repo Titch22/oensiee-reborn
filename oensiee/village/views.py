@@ -57,12 +57,19 @@ class VillageDetailView(TemplateView, VillageMixin):
         village = context["village"]
         village_form = VillageNameForm(instance=village)
         context["village_form"] = village_form
-        context["rows"] = [
-            building.build_table_row() for building in village.get_buildings().values()
-        ]
-        context["columns"] = village.build_table_columns()
-        warehouse = village.get_building("Warehouse")
+        buildings = village.get_buildings()
+        farm = buildings.get("Farm")
+        warehouse = buildings.get("Warehouse")
+        farm_capacity = farm.get_capacity() if farm else 0
+        current_population = village.get_population()
         context["warehouse_capacity"] = warehouse.get_capacity() if warehouse else 1000
+        context["farm_capacity"] = farm_capacity
+        context["current_population"] = current_population
+        context["columns"] = village.build_table_columns()
+        context["rows"] = [
+            b.build_table_row(farm_capacity=farm_capacity, current_population=current_population)
+            for b in buildings.values()
+        ]
         return context
 
 
