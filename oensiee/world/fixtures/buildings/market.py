@@ -1,0 +1,20 @@
+market = {
+    "building": "Market",
+    "max_level": 25,
+    "min_level": 0,
+    "wood": 100,
+    "clay": 100,
+    "iron": 100,
+    "pop": 20,
+    "wood_factor": 1.26,
+    "clay_factor": 1.275,
+    "iron_factor": 1.26,
+    "pop_factor": 1.17,
+    "base_build_time": "36m",
+    "build_time_factor": 1.2,
+    "requirements": [
+        {"building": "Headquarters", "level": 3},
+        {"building": "Warehouse", "level": 2},
+    ],
+    "building_specific": {},
+}

@@ -1,5 +1,10 @@
 {% extends "base.html" %}
+{% load i18n %}
 
 {% block content %}
-  {{ world.name }} compte actuellement {{ world.get_player_count }} joueur.euse.s
+  <div class="village-header mb-3">
+    <h1>{{ world.name }}</h1>
+  </div>
+  <p>{% blocktranslate with count=world.get_player_count %}{{ count }} player(s) active{% endblocktranslate %}</p>
+  <a href="{% url 'world:map' world.id %}" class="btn">{% translate "View Map" %}</a>
 {% endblock content %}

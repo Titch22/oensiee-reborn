@@ -1,0 +1,21 @@
+academy = {
+    "building": "Academy",
+    "max_level": 1,
+    "min_level": 0,
+    "wood": 15000,
+    "clay": 25000,
+    "iron": 10000,
+    "pop": 80,
+    "wood_factor": 2.0,
+    "clay_factor": 2.0,
+    "iron_factor": 2.0,
+    "pop_factor": 1.17,
+    "base_build_time": "5d10h24m",
+    "build_time_factor": 1.2,
+    "requirements": [
+        {"building": "Headquarters", "level": 20},
+        {"building": "Smithy", "level": 10},
+        {"building": "Market", "level": 10},
+    ],
+    "building_specific": {},
+}

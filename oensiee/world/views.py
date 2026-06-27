@@ -1,8 +1,11 @@
 # Create your views here.
 
+import json
+
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.shortcuts import get_object_or_404
 from django.shortcuts import redirect
+from django.urls import reverse
 from django.views import View
 from django.views.generic import TemplateView
 
@@ -59,6 +62,43 @@ class WorldJoinView(LoginRequiredMixin, View):
 
 
 world_join_view = WorldJoinView.as_view()
+
+
+class WorldMapView(LoginRequiredMixin, TemplateView):
+    template_name = "world/world_map.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        world_id = self.kwargs.get("id")
+        world = get_object_or_404(World, id=world_id)
+        current_user_id = self.request.user.id
+
+        villages_data = []
+        villages = world.villages.all()
+        for v in villages:
+            is_mine = v.owner_id == current_user_id
+            entry = {
+                "x": v.x,
+                "y": v.y,
+                "name": v.name,
+                "owner": v.owner.username if v.owner else None,
+                "is_mine": is_mine,
+            }
+            if is_mine:
+                entry["url"] = reverse(
+                    "village:detail",
+                    kwargs={"world_id": world.id, "village_id": v.id},
+                )
+            villages_data.append(entry)
+
+        context["world"] = world
+        context["villages_data"] = villages_data
+        print(villages_data)
+
+        return context
+
+
+world_map_view = WorldMapView.as_view()
 
 
 class WorldListView(TemplateView, LoginRequiredMixin):

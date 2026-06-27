@@ -1,0 +1,20 @@
+workshop = {
+    "building": "Workshop",
+    "max_level": 15,
+    "min_level": 0,
+    "wood": 300,
+    "clay": 240,
+    "iron": 260,
+    "pop": 8,
+    "wood_factor": 1.26,
+    "clay_factor": 1.28,
+    "iron_factor": 1.26,
+    "pop_factor": 1.17,
+    "base_build_time": "1h20m",
+    "build_time_factor": 1.2,
+    "requirements": [
+        {"building": "Headquarters", "level": 10},
+        {"building": "Smithy", "level": 10},
+    ],
+    "building_specific": {},
+}

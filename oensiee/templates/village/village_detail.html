@@ -1,10 +1,56 @@
 {% extends "base.html" %}
+{% load i18n oensiee_tags %}
+
+{% block title %}{{ village.name }}{% endblock title %}
 
 {% block content %}
-    <p>Details of {{ village.name }}.</p>
+  <div class="village-header">
+    <h1>{{ village.name }}</h1>
+    <span class="village-coords">({{ village.x }}|{{ village.y }})</span>
+  </div>
+
+  <div class="resource-bar">
+    <div class="resource-item resource-bar-wood">
+      <div class="resource-label"><span class="resource-icon">🪵</span>{% translate "Wood" %}</div>
+      <div class="resource-value">{{ village.wood|floatformat:0 }} / {{ warehouse_capacity }}</div>
+      <div class="progress" style="height:5px;">
+        <div class="progress-bar" role="progressbar" style="width:{{ village.wood|percentage:warehouse_capacity }}%"></div>
+      </div>
+    </div>
+    <div class="resource-item resource-bar-clay">
+      <div class="resource-label"><span class="resource-icon">🏺</span>{% translate "Clay" %}</div>
+      <div class="resource-value">{{ village.clay|floatformat:0 }} / {{ warehouse_capacity }}</div>
+      <div class="progress" style="height:5px;">
+        <div class="progress-bar" role="progressbar" style="width:{{ village.clay|percentage:warehouse_capacity }}%"></div>
+      </div>
+    </div>
+    <div class="resource-item resource-bar-iron">
+      <div class="resource-label"><span class="resource-icon">⚙</span>{% translate "Iron" %}</div>
+      <div class="resource-value">{{ village.iron|floatformat:0 }} / {{ warehouse_capacity }}</div>
+      <div class="progress" style="height:5px;">
+        <div class="progress-bar" role="progressbar" style="width:{{ village.iron|percentage:warehouse_capacity }}%"></div>
+      </div>
+    </div>
+    <div class="resource-item resource-bar-pop">
+      <div class="resource-label"><span class="resource-icon">👥</span>{% translate "Population" %}</div>
+      <div class="resource-value">{{ current_population }} / {{ farm_capacity }}</div>
+      <div class="progress" style="height:5px;">
+        <div class="progress-bar" role="progressbar" style="width:{{ current_population|percentage:farm_capacity }}%"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="buildings-section">
+    <h2>{% translate "Buildings" %}</h2>
+    {% include "components/table.html" with table_class="table buildings-table" %}
+  </div>
+
+  <div class="rename-section mt-4">
+    <h3>{% translate "Rename village" %}</h3>
     <form method="post">
-        {% csrf_token %}
-        {{ village_form.as_p }}
-        <button type="submit">Save</button>
+      {% csrf_token %}
+      {{ village_form.as_p }}
+      <button type="submit" class="btn btn-sm btn-outline-secondary">{% translate "Save" %}</button>
     </form>
+  </div>
 {% endblock content %}
