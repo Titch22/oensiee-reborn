@@ -1,6 +1,7 @@
 # Create your views here.
 from typing import Any
 
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib import messages
 from django.shortcuts import get_object_or_404
 from django.shortcuts import redirect
@@ -14,7 +15,7 @@ from .forms import VillageNameForm
 from .models import Village
 
 
-class VillageMixin(ContextMixin):
+class VillageMixin(LoginRequiredMixin, ContextMixin):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         village_id = self.kwargs.get("village_id")
@@ -29,7 +30,7 @@ class VillageMixin(ContextMixin):
         return context
 
 
-class VillageListView(ListView):
+class VillageListView(LoginRequiredMixin, ListView):
     model = Village
     template_name = "village/village_list.html"
     context_object_name = "villages"
