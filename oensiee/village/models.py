@@ -8,6 +8,28 @@ from oensiee.village.helpers import get_display_link
 from oensiee.village.helpers import get_display_text
 from oensiee.world.models import ParametersBuilding
 
+BUILDING_NAMES = {
+    "headquarters": _("Headquarters"),
+    "timber_camp": _("Timber Camp"),
+    "clay_pit": _("Clay Pit"),
+    "iron_mine": _("Iron Mine"),
+    "farm": _("Farm"),
+    "warehouse": _("Warehouse"),
+    "barracks": _("Barracks"),
+    "stable": _("Stable"),
+    "smithy": _("Smithy"),
+    "market": _("Market"),
+    "rally_point": _("Rally Point"),
+    "wall": _("Wall"),
+    "hiding_place": _("Hiding Place"),
+    "watchtower": _("Watchtower"),
+    "academy": _("Academy"),
+    "church": _("Church"),
+    "first_church": _("First Church"),
+    "workshop": _("Workshop"),
+    "statue": _("Statue"),
+}
+
 
 class VillageManager(models.Manager):
     def create(self, *args, **kwargs):
@@ -102,38 +124,14 @@ class Village(models.Model):
 
     def build_table_columns(self):
         return [
-            {
-                "label": "Building",
-                "key": "building_type",
-            },
-            {
-                "label": "Level",
-                "key": "current_level",
-            },
-            {
-                "label": "Wood",
-                "key": "wood",
-            },
-            {
-                "label": "Clay",
-                "key": "clay",
-            },
-            {
-                "label": "Iron",
-                "key": "iron",
-            },
-            {
-                "label": "Pop",
-                "key": "pop",
-            },
-            {
-                "label": "Upgrade Time",
-                "key": "upgrade_time",
-            },
-            {
-                "label": "Actions",
-                "key": "upgrade_button",
-            },
+            {"label": _("Building"), "key": "building_type"},
+            {"label": _("Level"), "key": "current_level"},
+            {"label": _("Wood"), "key": "wood"},
+            {"label": _("Clay"), "key": "clay"},
+            {"label": _("Iron"), "key": "iron"},
+            {"label": _("Population"), "key": "pop"},
+            {"label": _("Upgrade Time"), "key": "upgrade_time"},
+            {"label": _("Actions"), "key": "upgrade_button"},
         ]
 
 
@@ -194,20 +192,21 @@ class BaseBuilding(models.Model):
         }
 
     def build_table_row(self) -> dict[str, int]:
+        upgrade_cost = self.get_upgrade_cost()
         return {
-            "building_type": get_display_text(self.building_type),
+            "building_type": get_display_text(BUILDING_NAMES.get(self.building_type, self.building_type)),
             "current_level": get_display_text(self.current_level),
-            "wood": get_display_text(self.get_upgrade_cost().get("wood", 0)),
-            "clay": get_display_text(self.get_upgrade_cost().get("clay", 0)),
-            "iron": get_display_text(self.get_upgrade_cost().get("iron", 0)),
-            "pop": get_display_text(self.get_upgrade_cost().get("pop", 0)),
-            "upgrade_time": get_display_text("TODO"),
+            "wood": get_display_text(upgrade_cost.get("wood", 0)),
+            "clay": get_display_text(upgrade_cost.get("clay", 0)),
+            "iron": get_display_text(upgrade_cost.get("iron", 0)),
+            "pop": get_display_text(upgrade_cost.get("pop", 0)),
+            "upgrade_time": get_display_text(_("TODO")),
             "upgrade_button": get_display_link(
                 reverse(
                     "village:upgrade",
                     args=[self.village.world.id, self.village.id, self.building_type],
                 ),
-                "Upgrade",
+                _("Upgrade"),
             ),
         }
 

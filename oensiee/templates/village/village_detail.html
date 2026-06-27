@@ -1,13 +1,40 @@
 {% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{{ village.name }}{% endblock title %}
 
 {% block content %}
-    <p>Details of {{ village.name }}.</p>
-    <h1>Batiments</h1>
-    {% include "components/table.html" %}
-    <h2>Modifier le nom du village</h2>
-    <form method="post">
-        {% csrf_token %}
-        {{ village_form.as_p }}
-        <button type="submit">Save</button>
-    </form>
+  <h1>{{ village.name }}</h1>
+
+  <div class="d-flex flex-wrap gap-3 mb-4 p-3 bg-light border rounded">
+    <div class="text-center px-3">
+      <div class="small text-muted">{% translate "Wood" %}</div>
+      <strong>{{ village.wood|floatformat:0 }}</strong>
+    </div>
+    <div class="vr"></div>
+    <div class="text-center px-3">
+      <div class="small text-muted">{% translate "Clay" %}</div>
+      <strong>{{ village.clay|floatformat:0 }}</strong>
+    </div>
+    <div class="vr"></div>
+    <div class="text-center px-3">
+      <div class="small text-muted">{% translate "Iron" %}</div>
+      <strong>{{ village.iron|floatformat:0 }}</strong>
+    </div>
+    <div class="vr"></div>
+    <div class="text-center px-3">
+      <div class="small text-muted">{% translate "Population" %}</div>
+      <strong>{{ village.population }} / {{ village.food|floatformat:0 }}</strong>
+    </div>
+  </div>
+
+  <h2>{% translate "Buildings" %}</h2>
+  {% include "components/table.html" %}
+
+  <h3 class="mt-4">{% translate "Rename village" %}</h3>
+  <form method="post">
+    {% csrf_token %}
+    {{ village_form.as_p }}
+    <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
+  </form>
 {% endblock content %}
