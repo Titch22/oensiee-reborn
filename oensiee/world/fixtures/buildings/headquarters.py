@@ -10,7 +10,7 @@ headquarters = {
     "clay_factor": 1.275,
     "iron_factor": 1.26,
     "pop_factor": 1.17,
-    "base_build_time": "12:0",
+    "base_build_time": "12m",
     "build_time_factor": 1.2,
     "requirements": [],
     "building_specific": {},

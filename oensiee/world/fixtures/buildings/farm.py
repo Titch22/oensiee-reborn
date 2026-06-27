@@ -10,7 +10,7 @@ farm = {
     "clay_factor": 1.32,
     "iron_factor": 1.29,
     "pop_factor": 1.0,
-    "base_build_time": "16:0",
+    "base_build_time": "16m",
     "build_time_factor": 1.2,
     "requirements": [],
     "building_specific": {

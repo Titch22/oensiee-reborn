@@ -10,7 +10,7 @@ statue = {
     "clay_factor": 1.275,
     "iron_factor": 1.26,
     "pop_factor": 1.17,
-    "base_build_time": "20:0",
+    "base_build_time": "20m",
     "build_time_factor": 1.2,
     "requirements": [],
     "building_specific": {},

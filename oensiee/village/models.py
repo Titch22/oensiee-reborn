@@ -6,6 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from oensiee.village.helpers import format_timedelta
 from oensiee.village.helpers import get_display_link
 from oensiee.village.helpers import get_display_text
 from oensiee.world.models import ParametersBuilding
@@ -352,7 +353,7 @@ class BaseBuilding(models.Model):
             "clay": cost_cell(cost["clay"], clay_ok),
             "iron": cost_cell(cost["iron"], iron_ok),
             "pop": cost_cell(cost["pop"], pop_ok),
-            "upgrade_time": get_display_text(self.get_build_time()),
+            "upgrade_time": get_display_text(format_timedelta(self.get_build_time())),
             "upgrade_button": upgrade_cell,
         }
 

@@ -10,7 +10,7 @@ warehouse = {
     "clay_factor": 1.27,
     "iron_factor": 1.245,
     "pop_factor": 1.15,
-    "base_build_time": "13:36",
+    "base_build_time": "13m36s",
     "build_time_factor": 1.2,
     "requirements": [],
     "building_specific": {

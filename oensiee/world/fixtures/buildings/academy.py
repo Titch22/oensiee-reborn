@@ -10,7 +10,7 @@ academy = {
     "clay_factor": 2.0,
     "iron_factor": 2.0,
     "pop_factor": 1.17,
-    "base_build_time": "7824:0",
+    "base_build_time": "5d10h24m",
     "build_time_factor": 1.2,
     "requirements": [
         {"building": "Headquarters", "level": 20},

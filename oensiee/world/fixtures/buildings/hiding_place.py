@@ -10,7 +10,7 @@ hiding_place = {
     "clay_factor": 1.25,
     "iron_factor": 1.25,
     "pop_factor": 1.17,
-    "base_build_time": "24:0",
+    "base_build_time": "24m",
     "build_time_factor": 1.2,
     "requirements": [],
     "building_specific": {},

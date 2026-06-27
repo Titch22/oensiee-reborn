@@ -10,7 +10,7 @@ clay_pit = {
     "clay_factor": 1.265,
     "iron_factor": 1.24,
     "pop_factor": 1.14,
-    "base_build_time": "12:0",
+    "base_build_time": "12m",
     "build_time_factor": 1.2,
     "requirements": [],
     "building_specific": {

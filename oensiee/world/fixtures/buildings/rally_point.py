@@ -10,7 +10,7 @@ rally_point = {
     "clay_factor": 1.275,
     "iron_factor": 1.26,
     "pop_factor": 1.17,
-    "base_build_time": "144:48",
+    "base_build_time": "2h24m48s",
     "build_time_factor": 1.2,
     "requirements": [],
     "building_specific": {},

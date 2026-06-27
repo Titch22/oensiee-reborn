@@ -10,7 +10,7 @@ church = {
     "clay_factor": 1.28,
     "iron_factor": 1.26,
     "pop_factor": 1.55,
-    "base_build_time": "2466:24",
+    "base_build_time": "1d17h6m24s",
     "build_time_factor": 1.2,
     "requirements": [],
     "building_specific": {},

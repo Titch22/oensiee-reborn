@@ -10,7 +10,7 @@ watchtower = {
     "clay_factor": 1.17,
     "iron_factor": 1.18,
     "pop_factor": 1.18,
-    "base_build_time": "176:0",
+    "base_build_time": "2h56m",
     "build_time_factor": 1.2,
     "requirements": [],
     "building_specific": {},

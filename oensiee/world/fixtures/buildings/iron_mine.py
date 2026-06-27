@@ -10,7 +10,7 @@ iron_mine = {
     "clay_factor": 1.275,
     "iron_factor": 1.24,
     "pop_factor": 1.17,
-    "base_build_time": "14:24",
+    "base_build_time": "14m24s",
     "build_time_factor": 1.2,
     "requirements": [],
     "building_specific": {
