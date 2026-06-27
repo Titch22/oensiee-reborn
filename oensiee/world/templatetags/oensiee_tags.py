@@ -13,3 +13,12 @@ def has_village(world, user):
 def get_key(d: dict, key: str, default=None):
     """Get a value from a dictionary by key."""
     return d.get(key, default)
+
+
+@register.filter
+def percentage(value, capacity):
+    """Return value as a percentage of capacity, clamped to 0-100."""
+    try:
+        return min(100, max(0, int(float(value) / float(capacity) * 100)))
+    except (TypeError, ZeroDivisionError):
+        return 0

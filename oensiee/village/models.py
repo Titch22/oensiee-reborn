@@ -81,7 +81,7 @@ class Village(models.Model):
     iron = models.FloatField(default=10, verbose_name=_("iron"))
     clay = models.FloatField(default=10, verbose_name=_("clay"))
     food = models.FloatField(default=10, verbose_name=_("max_pop"))
-    population = models.IntegerField(default=100, verbose_name=_("curr_pop"))
+    population = models.IntegerField(default=240, verbose_name=_("curr_pop"))
 
     owner = models.ForeignKey(
         "users.User",
@@ -295,3 +295,9 @@ class Warehouse(BaseBuilding):
         default="warehouse",
         editable=False,
     )
+
+    def get_capacity(self) -> int:
+        params = self.get_parameters()
+        base = params.building_specific.get("base_capacity", 1000)
+        factor = params.building_specific.get("capacity_factor", 1.229)
+        return int(base * factor ** self.current_level)

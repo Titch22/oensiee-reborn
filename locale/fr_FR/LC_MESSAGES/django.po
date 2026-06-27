@@ -221,6 +221,43 @@ msgstr ""
 msgid "Upgrade"
 msgstr "Améliorer"
 
+#: .\oensiee\templates\world\world_map.html .\oensiee\templates\world\world_detail.html
+msgid "Map"
+msgstr "Carte"
+
+#: .\oensiee\templates\world\world_detail.html
+msgid "View Map"
+msgstr "Voir la carte"
+
+#: .\oensiee\templates\world\world_detail.html
+#, python-format
+msgid "%(count)s player(s) active"
+msgstr "%(count)s joueur(s) actif(s)"
+
+#: .\oensiee\templates\world\world_map.html
+msgid "Your village"
+msgstr "Votre village"
+
+#: .\oensiee\templates\world\world_map.html
+msgid "Player village"
+msgstr "Village d'un joueur"
+
+#: .\oensiee\templates\world\world_map.html
+msgid "Barbarian village"
+msgstr "Village barbare"
+
+#: .\oensiee\templates\world\world_map.html
+msgid "Scroll to zoom · Drag to pan · Click your village to visit"
+msgstr "Molette pour zoomer · Glisser pour naviguer · Cliquez sur votre village pour le visiter"
+
+#: .\oensiee\templates\world\world_map.html
+msgid "You"
+msgstr "Vous"
+
+#: .\oensiee\templates\world\world_map.html
+msgid "Barbarian"
+msgstr "Barbares"
+
 #~ msgid "Account Inactive"
 #~ msgstr "Compte inactif"
 

@@ -1,1 +1,295 @@
-<p>Un jour la carte</p>
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{{ world.name }} — {% translate "Map" %}{% endblock title %}
+
+{% block content %}
+  <div class="village-header mb-3">
+    <h1>{{ world.name }} — {% translate "Map" %}</h1>
+    <span class="village-coords">{{ world.width }} × {{ world.height }}</span>
+  </div>
+
+  <div class="map-wrapper">
+    <canvas id="map-canvas"></canvas>
+    <div id="map-tooltip"></div>
+    <div id="map-coords"></div>
+  </div>
+
+  <div class="map-legend mt-2">
+    <span class="legend-item">
+      <span class="legend-swatch" style="background:#c0392b;"></span>
+      {% translate "Your village" %}
+    </span>
+    <span class="legend-item">
+      <span class="legend-swatch" style="background:#2471a3;"></span>
+      {% translate "Player village" %}
+    </span>
+    <span class="legend-item">
+      <span class="legend-swatch" style="background:#717d7e;"></span>
+      {% translate "Barbarian village" %}
+    </span>
+    <span class="ms-auto small text-muted">
+      {% translate "Scroll to zoom · Drag to pan · Click your village to visit" %}
+    </span>
+  </div>
+
+  {{ villages_data|json_script:"villagesData" }}
+  {{world.width|json_script:"map_width"}}
+  {{world.height|json_script:"map_height"}}
+
+  <script>
+    'use strict';
+
+    const MAP_WIDTH  = JSON.parse(document.getElementById('map_width').textContent);
+    const MAP_HEIGHT =JSON.parse(document.getElementById('map_height').textContent);
+    const VILLAGES   = JSON.parse(document.getElementById('villagesData').textContent);
+    const LABEL_YOU      = "{% translate 'You' %}";
+    const LABEL_BARBARIAN = "{% translate 'Barbarian' %}";
+
+    // ── State ──────────────────────────────────────────────
+    const TILE_MIN = 5;
+    const TILE_MAX = 48;
+    let tileSize = 20;
+    let offsetX = 0;
+    let offsetY = 0;
+    let isDragging = false;
+    let hasMoved   = false;
+    let dragStart  = { x: 0, y: 0, ox: 0, oy: 0 };
+
+    const canvas   = document.getElementById('map-canvas');
+    const ctx      = canvas.getContext('2d');
+    const tooltip  = document.getElementById('map-tooltip');
+    const coordsEl = document.getElementById('map-coords');
+
+    // O(1) village lookup by "x,y" key
+    const villageIndex = Object.create(null);
+    for (const v of VILLAGES) {
+      villageIndex[v.x + ',' + v.y] = v;
+    }
+
+    // ── Helpers ────────────────────────────────────────────
+    function clamp() {
+      const maxX = MAP_WIDTH  * tileSize - canvas.width;
+      const maxY = MAP_HEIGHT * tileSize - canvas.height;
+      offsetX = maxX > 0 ? Math.max(0, Math.min(maxX, offsetX)) : maxX / 2;
+      offsetY = maxY > 0 ? Math.max(0, Math.min(maxY, offsetY)) : maxY / 2;
+    }
+
+    function resize() {
+      canvas.width  = canvas.parentElement.clientWidth;
+      canvas.height = Math.max(400, Math.floor(window.innerHeight * 0.62));
+      clamp();
+      render();
+    }
+
+    function escHtml(s) {
+      return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    // ── Drawing ────────────────────────────────────────────
+    function render() {
+      const W = canvas.width, H = canvas.height;
+
+      // Parchment background
+      ctx.fillStyle = '#d6cba7';
+      ctx.fillRect(0, 0, W, H);
+
+      // Visible tile range
+      const tx0 = Math.max(0, Math.floor(offsetX / tileSize));
+      const ty0 = Math.max(0, Math.floor(offsetY / tileSize));
+      const tx1 = Math.min(MAP_WIDTH,  Math.ceil((offsetX + W) / tileSize));
+      const ty1 = Math.min(MAP_HEIGHT, Math.ceil((offsetY + H) / tileSize));
+
+      // Grid lines (only when tiles are large enough to see them)
+      if (tileSize >= 7) {
+        ctx.beginPath();
+        ctx.strokeStyle = 'rgba(90, 70, 40, 0.22)';
+        ctx.lineWidth = 0.5;
+        for (let x = tx0; x <= tx1; x++) {
+          const px = Math.round(x * tileSize - offsetX) + 0.5;
+          ctx.moveTo(px, 0);
+          ctx.lineTo(px, H);
+        }
+        for (let y = ty0; y <= ty1; y++) {
+          const py = Math.round(y * tileSize - offsetY) + 0.5;
+          ctx.moveTo(0, py);
+          ctx.lineTo(W, py);
+        }
+        ctx.stroke();
+      }
+
+      // Map border
+      ctx.strokeStyle = 'rgba(90, 60, 30, 0.7)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(
+        Math.round(-offsetX) + 1,
+        Math.round(-offsetY) + 1,
+        MAP_WIDTH  * tileSize - 2,
+        MAP_HEIGHT * tileSize - 2,
+      );
+
+      // Villages
+      for (const v of VILLAGES) {
+        const px = Math.round(v.x * tileSize - offsetX);
+        const py = Math.round(v.y * tileSize - offsetY);
+        if (px < -tileSize || py < -tileSize || px > W || py > H) continue;
+        drawVillage(px, py, v);
+      }
+    }
+
+    function drawVillage(px, py, v) {
+      const s     = tileSize;
+      const color = v.is_mine ? '#c0392b' : (v.owner ? '#2471a3' : '#717d7e');
+
+      if (s <= 8) {
+        // Tiny zoom: simple colored square
+        ctx.fillStyle = color;
+        ctx.fillRect(px + 1, py + 1, s - 2, s - 2);
+        return;
+      }
+
+      const pad   = Math.max(1, Math.floor(s * 0.10));
+      const bodyY = py + Math.floor(s * 0.42);
+      const bodyX = px + pad + 1;
+      const bodyW = s - (pad + 1) * 2;
+      const bodyH = py + s - pad - bodyY;
+
+      ctx.fillStyle = color;
+
+      // Roof (triangle)
+      ctx.beginPath();
+      ctx.moveTo(px + s / 2,     py + pad);
+      ctx.lineTo(bodyX - 1,      bodyY + 1);
+      ctx.lineTo(bodyX + bodyW + 1, bodyY + 1);
+      ctx.closePath();
+      ctx.fill();
+
+      // Body
+      ctx.fillRect(bodyX, bodyY, bodyW, bodyH);
+
+      // Door (only visible at comfortable zoom)
+      if (s >= 14) {
+        const dw = Math.max(2, Math.floor(bodyW * 0.30));
+        const dh = Math.max(2, Math.floor(bodyH * 0.52));
+        ctx.fillStyle = 'rgba(0,0,0,0.38)';
+        ctx.fillRect(
+          Math.round(px + s / 2 - dw / 2),
+          py + s - pad - dh,
+          dw, dh,
+        );
+      }
+    }
+
+    // ── Pan & zoom events ──────────────────────────────────
+    canvas.addEventListener('mousedown', e => {
+      isDragging = true;
+      hasMoved   = false;
+      canvas.style.cursor = 'grabbing';
+      dragStart = { x: e.clientX, y: e.clientY, ox: offsetX, oy: offsetY };
+    });
+
+    window.addEventListener('mousemove', e => {
+      if (isDragging) {
+        const dx = e.clientX - dragStart.x;
+        const dy = e.clientY - dragStart.y;
+        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) hasMoved = true;
+        offsetX = dragStart.ox - dx;
+        offsetY = dragStart.oy - dy;
+        clamp();
+        render();
+        tooltip.style.display = 'none';
+        return;
+      }
+
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      if (mx < 0 || my < 0 || mx > canvas.width || my > canvas.height) {
+        tooltip.style.display = 'none';
+        return;
+      }
+
+      const tileX = Math.floor((mx + offsetX) / tileSize);
+      const tileY = Math.floor((my + offsetY) / tileSize);
+      coordsEl.textContent = tileX + '|' + tileY;
+
+      const v = villageIndex[tileX + ',' + tileY];
+      if (v) {
+        tooltip.style.display = 'block';
+        tooltip.style.left = (e.clientX + 14) + 'px';
+        tooltip.style.top  = (e.clientY + 14) + 'px';
+        const ownerLabel = v.is_mine ? LABEL_YOU : (v.owner || LABEL_BARBARIAN);
+        tooltip.innerHTML =
+          '<strong>' + escHtml(v.name) + '</strong><br>' +
+          escHtml(ownerLabel) + ' · ' + tileX + '|' + tileY;
+        canvas.style.cursor = v.url ? 'pointer' : 'default';
+      } else {
+        tooltip.style.display = 'none';
+        canvas.style.cursor = 'grab';
+      }
+    });
+
+    window.addEventListener('mouseup', e => {
+      if (!isDragging) return;
+      isDragging = false;
+      canvas.style.cursor = 'grab';
+
+      if (!hasMoved) {
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        if (mx >= 0 && my >= 0 && mx <= canvas.width && my <= canvas.height) {
+          const tileX = Math.floor((mx + offsetX) / tileSize);
+          const tileY = Math.floor((my + offsetY) / tileSize);
+          const v = villageIndex[tileX + ',' + tileY];
+          if (v && v.url) window.location.href = v.url;
+        }
+      }
+    });
+
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+
+      // Map coordinates under the cursor before zoom
+      const mapX = (mx + offsetX) / tileSize;
+      const mapY = (my + offsetY) / tileSize;
+
+      const step = tileSize >= 16 ? 3 : (tileSize >= 10 ? 2 : 1);
+      tileSize = Math.max(TILE_MIN, Math.min(TILE_MAX,
+        tileSize + (e.deltaY < 0 ? step : -step)
+      ));
+
+      // Re-anchor so the tile under cursor stays put
+      offsetX = mapX * tileSize - mx;
+      offsetY = mapY * tileSize - my;
+      clamp();
+      render();
+    }, { passive: false });
+
+    canvas.addEventListener('mouseleave', () => {
+      tooltip.style.display = 'none';
+      coordsEl.textContent  = '';
+    });
+
+    // ── Init ───────────────────────────────────────────────
+    function initialOffset() {
+      const own = VILLAGES.find(v => v.is_mine);
+      const cx = own ? own.x + 0.5 : MAP_WIDTH  / 2;
+      const cy = own ? own.y + 0.5 : MAP_HEIGHT / 2;
+      offsetX = cx * tileSize - canvas.width  / 2;
+      offsetY = cy * tileSize - canvas.height / 2;
+      clamp();
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+    initialOffset();
+    render();
+  </script>
+{% endblock content %}

@@ -59,6 +59,8 @@ class VillageDetailView(TemplateView, VillageMixin):
             building.build_table_row() for building in village.get_buildings().values()
         ]
         context["columns"] = village.build_table_columns()
+        warehouse = village.get_building("Warehouse")
+        context["warehouse_capacity"] = warehouse.get_capacity() if warehouse else 1000
         return context
 
 
