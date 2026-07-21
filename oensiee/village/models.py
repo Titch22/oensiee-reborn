@@ -211,8 +211,11 @@ class BaseBuilding(models.Model):
         """Build duration for upgrading to next level, scaled by world speed."""
         params = self.get_parameters()
         speed = self.village.world.speed_multiplier or 1
+        # TODO : consider level of headquarters
+        headquarters_lvl = self.village.get_building_by_type('headquarters').current_level
+        # very basic calculation for now
         raw = params.base_build_time * (params.build_time_factor ** self.current_level)
-        return raw / speed
+        return raw / (speed * headquarters_lvl)
 
     def can_upgrade(self) -> tuple[bool, str]:
         """Check whether this building can be upgraded.
@@ -378,7 +381,7 @@ class BaseProductionBuilding:
             0,
         )
 
-        production_amount_per_hour = int(
+        production_amount_per_hour = self.village.world.speed_multiplier * int(
             base_production + production_factor ** (self.current_level),
         )
 

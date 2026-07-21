@@ -250,6 +250,80 @@ a.btn:active {
   font-style: italic;
 }
 
+/* Construction queue */
+.construction-queue {
+  background: linear-gradient(135deg, #1a1208, #2e1f0a);
+  border: 1px solid #c4a46b;
+  border-radius: 4px;
+  padding: 0.75rem 1rem 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.construction-queue h2 {
+  color: #f5deb3;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 0.6rem;
+  border-bottom: 1px solid #6b4c2a;
+  padding-bottom: 0.35rem;
+}
+
+.construction-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid rgba(196, 164, 107, 0.12);
+}
+
+.construction-item:last-child {
+  border-bottom: none;
+}
+
+.construction-info {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-width: 220px;
+}
+
+.construction-name {
+  color: #f5deb3;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.construction-levels {
+  color: #c4a46b;
+  font-size: 0.78rem;
+}
+
+.construction-progress-wrapper {
+  flex: 1;
+  background: rgba(0, 0, 0, 0.35);
+  border-radius: 3px;
+  height: 8px;
+  overflow: hidden;
+}
+
+.construction-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #8b6914, #d4a017);
+  border-radius: 3px;
+  width: 0%;
+  transition: width 0.5s linear;
+}
+
+.construction-timer {
+  color: #f5deb3;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  min-width: 80px;
+  text-align: right;
+}
+
 /* Rename section */
 .rename-section h3 {
   color: #2c1810;
