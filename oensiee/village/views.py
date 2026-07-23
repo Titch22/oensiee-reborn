@@ -13,6 +13,7 @@ from django.views.generic.base import ContextMixin
 
 from .forms import VillageNameForm
 from .models import BUILDING_NAMES
+from .models import MAX_CONSTRUCTION_QUEUE_SIZE
 from .models import Village
 
 
@@ -60,6 +61,7 @@ class VillageDetailView(TemplateView, VillageMixin):
         village_form = VillageNameForm(instance=village)
         context["village_form"] = village_form
         buildings = village.get_buildings()
+        buildings_by_type = {b.building_type: b for b in buildings.values()}
         farm = buildings.get("Farm")
         warehouse = buildings.get("Warehouse")
         farm_capacity = farm.get_capacity() if farm else 0
@@ -68,21 +70,39 @@ class VillageDetailView(TemplateView, VillageMixin):
         context["farm_capacity"] = farm_capacity
         context["current_population"] = current_population
         context["columns"] = village.build_table_columns()
+
+        queue_items = list(village.construction_queue.all())
+        queued_building_types = frozenset(item.building_type for item in queue_items)
+
         context["rows"] = [
-            b.build_table_row(farm_capacity=farm_capacity, current_population=current_population)
+            b.build_table_row(
+                farm_capacity=farm_capacity,
+                current_population=current_population,
+                queued_building_types=queued_building_types,
+            )
             for b in buildings.values()
         ]
-        context["upgrading_buildings"] = [
-            {
-                "name": str(BUILDING_NAMES.get(b.building_type, b.building_type)),
-                "current_level": b.current_level,
-                "next_level": b.current_level + 1,
-                "finish_time_iso": b.upgrade_finished_time.isoformat(),
-                "total_seconds": int(b.get_build_time().total_seconds()),
+
+        construction_queue = []
+        for position, item in enumerate(queue_items, start=1):
+            building = buildings_by_type.get(item.building_type)
+            entry = {
+                "name": str(BUILDING_NAMES.get(item.building_type, item.building_type)),
+                "current_level": item.target_level - 1,
+                "next_level": item.target_level,
+                "position": position,
+                "is_active": item.finish_time is not None,
+                "finish_time_iso": None,
+                "total_seconds": None,
             }
-            for b in buildings.values()
-            if b.is_upgrading and b.upgrade_finished_time
-        ]
+            if item.finish_time and building:
+                entry["finish_time_iso"] = item.finish_time.isoformat()
+                entry["total_seconds"] = int(building.get_build_time().total_seconds())
+            construction_queue.append(entry)
+
+        context["construction_queue"] = construction_queue
+        context["queue_size"] = len(construction_queue)
+        context["max_queue_size"] = MAX_CONSTRUCTION_QUEUE_SIZE
         return context
 
 
@@ -90,8 +110,9 @@ village_detail_view = VillageDetailView.as_view()
 
 
 _UPGRADE_ERRORS = {
-    "already_upgrading": _("This building is already being upgraded."),
+    "already_queued": _("This building already has an upgrade queued."),
     "max_level": _("This building is already at its maximum level."),
+    "queue_full": _("The construction queue is full."),
     "not_enough_wood": _("Not enough wood."),
     "not_enough_clay": _("Not enough clay."),
     "not_enough_iron": _("Not enough iron."),

@@ -12,6 +12,8 @@ from oensiee.village.helpers import get_display_text
 from oensiee.world.fixtures.buildings import BUILDING_PARAMETERS
 from oensiee.world.fixtures.buildings import BuildingParameters
 
+MAX_CONSTRUCTION_QUEUE_SIZE = 5
+
 BUILDING_NAMES = {
     "headquarters": _("Headquarters"),
     "timber_camp": _("Timber Camp"),
@@ -152,6 +154,42 @@ class Village(models.Model):
             {"label": _("Actions"), "key": "upgrade_button"},
         ]
 
+    def start_next_queued_upgrade(self) -> None:
+        """Start the next pending construction queue item, if none is currently active."""
+        if self.construction_queue.filter(finish_time__isnull=False).exists():
+            return
+
+        next_item = self.construction_queue.filter(finish_time__isnull=True).first()
+        if next_item is None:
+            return
+
+        building = self.get_building_by_type(next_item.building_type)
+        if building is None:
+            next_item.delete()
+            return
+
+        building.start_queued_upgrade(next_item)
+
+
+class ConstructionQueueItem(models.Model):
+    id = models.AutoField(primary_key=True)
+    village = models.ForeignKey(
+        Village,
+        on_delete=models.CASCADE,
+        related_name="construction_queue",
+    )
+    building_type = models.CharField(max_length=100)
+    target_level = models.IntegerField()
+    queued_at = models.DateTimeField(auto_now_add=True)
+    # Set only once this item is actively being built (its turn came up).
+    finish_time = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["queued_at", "id"]
+
+    def __str__(self):
+        return f"{self.building_type} -> lvl {self.target_level} in {self.village.name}"
+
 
 class BaseBuildingManager(models.Manager):
     def get_queryset(self):
@@ -221,20 +259,24 @@ class BaseBuilding(models.Model):
         """Check whether this building can be upgraded.
 
         Returns (True, "") on success, or (False, reason_key) on failure.
-        Reason keys: already_upgrading | max_level | not_enough_wood |
+        Reason keys: already_queued | max_level | queue_full | not_enough_wood |
                      not_enough_clay | not_enough_iron | not_enough_population |
                      requirement_<type>_<level>
         """
-        if self.is_upgrading:
-            return False, "already_upgrading"
+        village = self.village
+
+        if village.construction_queue.filter(building_type=self.building_type).exists():
+            return False, "already_queued"
 
         params = self.get_parameters()
 
         if self.current_level >= params.max_level:
             return False, "max_level"
 
+        if village.construction_queue.count() >= MAX_CONSTRUCTION_QUEUE_SIZE:
+            return False, "queue_full"
+
         cost = self.get_upgrade_cost()
-        village = self.village
 
         if village.wood < cost["wood"]:
             return False, "not_enough_wood"
@@ -258,14 +300,13 @@ class BaseBuilding(models.Model):
         return True, ""
 
     def do_upgrade(self) -> None:
-        """Deduct resources, mark as upgrading, and schedule the Celery completion task.
+        """Deduct resources and enqueue the upgrade in the village's construction queue.
 
-        Caller must verify can_upgrade() first.
+        Caller must verify can_upgrade() first. The upgrade starts immediately if the
+        queue is otherwise idle, otherwise it waits its turn (queue is capped at
+        MAX_CONSTRUCTION_QUEUE_SIZE and processed one item at a time).
         """
-        from oensiee.village.tasks import complete_building_upgrade  # lazy to avoid circular import
-
         cost = self.get_upgrade_cost()
-        finish_time = timezone.now() + self.get_build_time()
 
         Village.objects.filter(id=self.village.id).update(
             wood=models.F("wood") - cost["wood"],
@@ -273,18 +314,41 @@ class BaseBuilding(models.Model):
             iron=models.F("iron") - cost["iron"],
         )
 
+        ConstructionQueueItem.objects.create(
+            village=self.village,
+            building_type=self.building_type,
+            target_level=self.current_level + 1,
+        )
+
+        self.village.start_next_queued_upgrade()
+
+    def start_queued_upgrade(self, queue_item: "ConstructionQueueItem") -> None:
+        """Actually start ticking down a queued upgrade and schedule its Celery completion.
+
+        Called once the item reaches the head of the construction queue.
+        """
+        from oensiee.village.tasks import complete_building_upgrade  # lazy to avoid circular import
+
+        finish_time = timezone.now() + self.get_build_time()
+
         self.is_upgrading = True
         self.upgrade_finished_time = finish_time
         self.save(update_fields=["is_upgrading", "upgrade_finished_time"])
 
-        # Schedule the upgrade for finish_time
+        queue_item.finish_time = finish_time
+        queue_item.save(update_fields=["finish_time"])
 
         complete_building_upgrade.apply_async(
-            args=[self.__class__.__name__, self.id],
+            args=[self.__class__.__name__, self.id, queue_item.id],
             eta=finish_time,
         )
 
-    def build_table_row(self, farm_capacity: int = 0, current_population: int = 0) -> dict:
+    def build_table_row(
+        self,
+        farm_capacity: int = 0,
+        current_population: int = 0,
+        queued_building_types: frozenset[str] = frozenset(),
+    ) -> dict:
         dash = {"wood": "—", "clay": "—", "iron": "—", "pop": "—"}
 
         if self.is_upgrading:
@@ -297,6 +361,15 @@ class BaseBuilding(models.Model):
                 **{k: get_display_text(v) for k, v in dash.items()},
                 "upgrade_time": get_display_text(f"{mins}:{secs:02d}"),
                 "upgrade_button": get_display_text(_("Upgrading…")),
+            }
+
+        if self.building_type in queued_building_types:
+            return {
+                "building_type": get_display_text(BUILDING_NAMES.get(self.building_type, self.building_type)),
+                "current_level": get_display_text(self.current_level),
+                **{k: get_display_text(v) for k, v in dash.items()},
+                "upgrade_time": get_display_text("—"),
+                "upgrade_button": get_display_text(_("Queued…")),
             }
 
         params = self.get_parameters()

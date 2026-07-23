@@ -324,6 +324,15 @@ a.btn:active {
   text-align: right;
 }
 
+.construction-item-pending {
+  opacity: 0.6;
+}
+
+.construction-timer-pending {
+  color: #c4a46b;
+  font-style: italic;
+}
+
 /* Rename section */
 .rename-section h3 {
   color: #2c1810;

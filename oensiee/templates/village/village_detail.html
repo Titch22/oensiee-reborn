@@ -40,22 +40,26 @@
     </div>
   </div>
 
-  {% if upgrading_buildings %}
+  {% if construction_queue %}
     <div class="construction-queue">
-      <h2>{% translate "Under Construction" %}</h2>
+      <h2>{% translate "Construction Queue" %} ({{ queue_size }}/{{ max_queue_size }})</h2>
       <div class="construction-list">
-        {% for item in upgrading_buildings %}
-          <div class="construction-item">
+        {% for item in construction_queue %}
+          <div class="construction-item{% if not item.is_active %} construction-item-pending{% endif %}">
             <div class="construction-info">
               <span class="construction-name">{{ item.name }}</span>
               <span class="construction-levels">{% translate "Level" %} {{ item.current_level }} → {{ item.next_level }}</span>
             </div>
-            <div class="construction-progress-wrapper">
-              <div class="construction-progress-fill"></div>
-            </div>
-            <span class="construction-timer"
-                  data-finish="{{ item.finish_time_iso }}"
-                  data-total="{{ item.total_seconds }}">—</span>
+            {% if item.is_active %}
+              <div class="construction-progress-wrapper">
+                <div class="construction-progress-fill"></div>
+              </div>
+              <span class="construction-timer"
+                    data-finish="{{ item.finish_time_iso }}"
+                    data-total="{{ item.total_seconds }}">—</span>
+            {% else %}
+              <span class="construction-timer construction-timer-pending">{% translate "Queued" %} (#{{ item.position }})</span>
+            {% endif %}
           </div>
         {% endfor %}
       </div>
@@ -93,6 +97,7 @@
         const now = Date.now();
         document.querySelectorAll('.construction-item').forEach(item => {
           const timerEl = item.querySelector('.construction-timer');
+          if (!timerEl.dataset.finish) return;
           const fillEl = item.querySelector('.construction-progress-fill');
           const finish = new Date(timerEl.dataset.finish).getTime();
           const total = parseInt(timerEl.dataset.total, 10) * 1000;

@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.core.exceptions import FieldDoesNotExist
 
 from .models import ClayPit
+from .models import ConstructionQueueItem
 from .models import Farm
 from .models import Headquarters
 from .models import IronMine
@@ -87,3 +88,13 @@ class VillageAdmin(admin.ModelAdmin):
         WarehouseInline,
     ]
     ordering = ("id",)
+
+
+@admin.register(ConstructionQueueItem)
+class ConstructionQueueItemAdmin(admin.ModelAdmin):
+    list_display = pick_available_fields(
+        ConstructionQueueItem,
+        ("id", "village", "building_type", "target_level", "queued_at", "finish_time"),
+    )
+    list_filter = list(pick_available_fields(ConstructionQueueItem, ("village",)))
+    ordering = ("queued_at", "id")
