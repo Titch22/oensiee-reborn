@@ -402,7 +402,10 @@ class BaseBuilding(models.Model):
     def start_queued_upgrade(self, queue_item: "ConstructionQueueItem") -> None:
         """Actually start ticking down a queued upgrade and schedule its Celery completion.
 
-        Called once the item reaches the head of the construction queue.
+        Called once the item reaches the head of the construction queue. Uses
+        filter().update() rather than queue_item.save() so a concurrent cancel
+        (or a nested/eager task run deleting the item) degrades to a no-op
+        instead of crashing with "Save with update_fields did not affect any rows".
         """
         from oensiee.village.tasks import complete_building_upgrade  # lazy to avoid circular import
 
@@ -412,15 +415,19 @@ class BaseBuilding(models.Model):
         self.upgrade_finished_time = finish_time
         self.save(update_fields=["is_upgrading", "upgrade_finished_time"])
 
-        queue_item.finish_time = finish_time
-        queue_item.save(update_fields=["finish_time"])
+        updated = ConstructionQueueItem.objects.filter(id=queue_item.id).update(finish_time=finish_time)
+        if not updated:
+            # Item was cancelled/removed concurrently — undo the building state and stop.
+            self.is_upgrading = False
+            self.upgrade_finished_time = None
+            self.save(update_fields=["is_upgrading", "upgrade_finished_time"])
+            return
 
         result = complete_building_upgrade.apply_async(
             args=[self.__class__.__name__, self.id, queue_item.id],
             eta=finish_time,
         )
-        queue_item.celery_task_id = result.id
-        queue_item.save(update_fields=["celery_task_id"])
+        ConstructionQueueItem.objects.filter(id=queue_item.id).update(celery_task_id=result.id)
 
     def build_table_row(self, farm_capacity: int = 0, current_population: int = 0) -> dict:
         """Build a row for the buildings table.
