@@ -392,18 +392,26 @@ class BaseProductionBuilding:
             2,
         )  # 1 each minute
 
-        if self.building_type == "timber_camp":
-            Village.objects.filter(id=self.village.id).update(
-                wood=models.F("wood") + production_amount,
-            )
-        elif self.building_type == "clay_pit":
-            Village.objects.filter(id=self.village.id).update(
-                clay=models.F("clay") + production_amount,
-            )
-        elif self.building_type == "iron_mine":
-            Village.objects.filter(id=self.village.id).update(
-                iron=models.F("iron") + production_amount,
-            )
+        resource_field = {
+            "timber_camp": "wood",
+            "clay_pit": "clay",
+            "iron_mine": "iron",
+        }.get(self.building_type)
+
+        if resource_field is None:
+            return
+
+        warehouse = self.village.get_building_by_type("warehouse")
+        capacity = warehouse.get_capacity() if warehouse else None
+
+        village = Village.objects.get(id=self.village.id)
+        new_value = getattr(village, resource_field) + production_amount
+        if capacity is not None:
+            new_value = min(new_value, capacity)
+
+        Village.objects.filter(id=self.village.id).update(
+            **{resource_field: new_value},
+        )
 
 
 class TimberCamp(BaseProductionBuilding, BaseBuilding):
