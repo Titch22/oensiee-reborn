@@ -29,10 +29,16 @@ def _get_building_class(class_name: str):
 
 
 @shared_task(bind=True, max_retries=3)
-def complete_building_upgrade(self, building_class_name: str, building_id: int) -> None:
-    """Finalise a building upgrade: increment level and clear the upgrading flag.
+def complete_building_upgrade(
+    self,
+    building_class_name: str,
+    building_id: int,
+    queue_item_id: int,
+) -> None:
+    """Finalise a building upgrade: increment level, clear the upgrading flag,
+    remove the queue item, and start the next queued upgrade for the village.
 
-    Scheduled with eta= by BaseBuilding.do_upgrade(). The filter on
+    Scheduled with eta= by BaseBuilding.start_queued_upgrade(). The filter on
     is_upgrading=True acts as an idempotency guard so re-delivery is safe.
     """
     building_class = _get_building_class(building_class_name)
@@ -51,3 +57,9 @@ def complete_building_upgrade(self, building_class_name: str, building_id: int) 
     if not updated:
         # Row already processed or doesn't exist — nothing to do
         return
+
+    from oensiee.village.models import ConstructionQueueItem  # lazy to avoid circular import
+
+    building = building_class.objects.get(id=building_id)
+    ConstructionQueueItem.objects.filter(id=queue_item_id).delete()
+    building.village.start_next_queued_upgrade()

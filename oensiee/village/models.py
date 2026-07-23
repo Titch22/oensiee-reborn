@@ -12,6 +12,8 @@ from oensiee.village.helpers import get_display_text
 from oensiee.world.fixtures.buildings import BUILDING_PARAMETERS
 from oensiee.world.fixtures.buildings import BuildingParameters
 
+MAX_CONSTRUCTION_QUEUE_SIZE = 5
+
 BUILDING_NAMES = {
     "headquarters": _("Headquarters"),
     "timber_camp": _("Timber Camp"),
@@ -81,15 +83,16 @@ class Village(models.Model):
     x = models.IntegerField(blank=True)
     y = models.IntegerField(blank=True)
     # Resources
-    wood = models.FloatField(default=10, verbose_name=_("wood"))
-    iron = models.FloatField(default=10, verbose_name=_("iron"))
-    clay = models.FloatField(default=10, verbose_name=_("clay"))
+    wood = models.FloatField(default=1000, verbose_name=_("wood"))
+    iron = models.FloatField(default=1000, verbose_name=_("iron"))
+    clay = models.FloatField(default=1000, verbose_name=_("clay"))
 
     owner = models.ForeignKey(
         "users.User",
         on_delete=models.SET_NULL,
         related_name="villages",
         null=True,
+        blank=True,
     )
 
     objects = VillageManager()
@@ -140,6 +143,20 @@ class Village(models.Model):
                 total += int(params.pop * (params.pop_factor ** (building.current_level - 1)))
         return total
 
+    def get_production_rates(self) -> dict[str, int]:
+        """Hourly production rate for wood/clay/iron, from their respective buildings."""
+        resource_field_by_building_type = {
+            "timber_camp": "wood",
+            "clay_pit": "clay",
+            "iron_mine": "iron",
+        }
+        rates = dict.fromkeys(resource_field_by_building_type.values(), 0)
+        for building in self.get_buildings().values():
+            field = resource_field_by_building_type.get(building.building_type)
+            if field:
+                rates[field] = building.get_hourly_production()
+        return rates
+
     def build_table_columns(self):
         return [
             {"label": _("Building"), "key": "building_type"},
@@ -151,6 +168,93 @@ class Village(models.Model):
             {"label": _("Upgrade Time"), "key": "upgrade_time"},
             {"label": _("Actions"), "key": "upgrade_button"},
         ]
+
+    def start_next_queued_upgrade(self) -> None:
+        """Start the next pending construction queue item, if none is currently active."""
+        if self.construction_queue.filter(finish_time__isnull=False).exists():
+            return
+
+        next_item = self.construction_queue.filter(finish_time__isnull=True).first()
+        if next_item is None:
+            return
+
+        building = self.get_building_by_type(next_item.building_type)
+        if building is None:
+            next_item.delete()
+            return
+
+        building.start_queued_upgrade(next_item)
+
+    def cancel_queue_item(self, queue_item_id: int) -> tuple[bool, str]:
+        """Cancel a queued (or actively building) upgrade, along with any other queued
+        upgrades chained *after* it for the same building, fully refunding all of them.
+        Upgrades for the same building queued *before* it are left untouched.
+
+        Returns (True, "") on success, or (False, reason_key) on failure.
+        """
+        item = self.construction_queue.filter(id=queue_item_id).first()
+        if item is None:
+            return False, "not_found"
+
+        building = self.get_building_by_type(item.building_type)
+        chained_items = list(
+            self.construction_queue.filter(building_type=item.building_type, id__gte=item.id),
+        )
+        active_item = next((i for i in chained_items if i.finish_time is not None), None)
+
+        if building is not None:
+            total_refund = {"wood": 0, "clay": 0, "iron": 0}
+            for chained_item in chained_items:
+                cost = building.get_upgrade_cost(chained_item.target_level)
+                for resource in total_refund:
+                    total_refund[resource] += cost[resource]
+
+            Village.objects.filter(id=self.id).update(
+                wood=models.F("wood") + total_refund["wood"],
+                clay=models.F("clay") + total_refund["clay"],
+                iron=models.F("iron") + total_refund["iron"],
+            )
+
+            if active_item is not None:
+                if active_item.celery_task_id:
+                    from oensiee.village.tasks import complete_building_upgrade  # lazy to avoid circular import
+
+                    complete_building_upgrade.AsyncResult(active_item.celery_task_id).revoke()
+
+                building.is_upgrading = False
+                building.upgrade_finished_time = None
+                building.save(update_fields=["is_upgrading", "upgrade_finished_time"])
+
+        for chained_item in chained_items:
+            chained_item.delete()
+
+        if active_item is not None:
+            self.start_next_queued_upgrade()
+
+        return True, ""
+
+
+class ConstructionQueueItem(models.Model):
+    id = models.AutoField(primary_key=True)
+    village = models.ForeignKey(
+        Village,
+        on_delete=models.CASCADE,
+        related_name="construction_queue",
+    )
+    building_type = models.CharField(max_length=100)
+    target_level = models.IntegerField()
+    queued_at = models.DateTimeField(auto_now_add=True)
+    # Set only once this item is actively being built (its turn came up).
+    finish_time = models.DateTimeField(null=True, blank=True)
+    # Celery AsyncResult id for the scheduled completion task, so it can be
+    # revoked if this item is cancelled while active.
+    celery_task_id = models.CharField(max_length=255, null=True, blank=True)
+
+    class Meta:
+        ordering = ["queued_at", "id"]
+
+    def __str__(self):
+        return f"{self.building_type} -> lvl {self.target_level} in {self.village.name}"
 
 
 class BaseBuildingManager(models.Manager):
@@ -197,9 +301,15 @@ class BaseBuilding(models.Model):
     def get_parameters(self) -> BuildingParameters:
         return BUILDING_PARAMETERS[self.building_type]
 
-    def get_upgrade_cost(self) -> dict[str, int]:
+    def get_queued_level(self) -> int:
+        """Level this building will be at once all of its already-queued upgrades complete."""
+        already_queued = self.village.construction_queue.filter(building_type=self.building_type).count()
+        return self.current_level + already_queued
+
+    def get_upgrade_cost(self, target_level: int | None = None) -> dict[str, int]:
+        """Cost to reach `target_level` (defaults to current_level + 1)."""
         params = self.get_parameters()
-        next_level = self.current_level + 1
+        next_level = target_level if target_level is not None else self.current_level + 1
         return {
             "wood": int(params.wood * (params.wood_factor ** (next_level - 1))),
             "clay": int(params.clay * (params.clay_factor ** (next_level - 1))),
@@ -207,34 +317,41 @@ class BaseBuilding(models.Model):
             "pop": int(params.pop * (params.pop_factor ** (next_level - 1))),
         }
 
-    def get_build_time(self) -> timedelta:
-        """Build duration for upgrading to next level, scaled by world speed."""
+    def get_build_time(self, at_level: int | None = None) -> timedelta:
+        """Build duration for upgrading from `at_level` (defaults to current_level), scaled by world speed."""
         params = self.get_parameters()
         speed = self.village.world.speed_multiplier or 1
+        level = self.current_level if at_level is None else at_level
         # TODO : consider level of headquarters
         headquarters_lvl = self.village.get_building_by_type('headquarters').current_level
         # very basic calculation for now
-        raw = params.base_build_time * (params.build_time_factor ** self.current_level)
+        raw = params.base_build_time * (params.build_time_factor ** level)
         return raw / (speed * headquarters_lvl)
 
     def can_upgrade(self) -> tuple[bool, str]:
         """Check whether this building can be upgraded.
 
         Returns (True, "") on success, or (False, reason_key) on failure.
-        Reason keys: already_upgrading | max_level | not_enough_wood |
+        Reason keys: max_level | queue_full | not_enough_wood |
                      not_enough_clay | not_enough_iron | not_enough_population |
                      requirement_<type>_<level>
-        """
-        if self.is_upgrading:
-            return False, "already_upgrading"
 
+        Multiple upgrades for the same building may be chained: each successive
+        call is evaluated against the level the building will be at once its
+        already-queued upgrades complete (see get_queued_level()).
+        """
+        village = self.village
         params = self.get_parameters()
 
-        if self.current_level >= params.max_level:
+        effective_level = self.get_queued_level()
+
+        if effective_level >= params.max_level:
             return False, "max_level"
 
-        cost = self.get_upgrade_cost()
-        village = self.village
+        if village.construction_queue.count() >= MAX_CONSTRUCTION_QUEUE_SIZE:
+            return False, "queue_full"
+
+        cost = self.get_upgrade_cost(effective_level + 1)
 
         if village.wood < cost["wood"]:
             return False, "not_enough_wood"
@@ -258,14 +375,15 @@ class BaseBuilding(models.Model):
         return True, ""
 
     def do_upgrade(self) -> None:
-        """Deduct resources, mark as upgrading, and schedule the Celery completion task.
+        """Deduct resources and enqueue the upgrade in the village's construction queue.
 
-        Caller must verify can_upgrade() first.
+        Caller must verify can_upgrade() first. The upgrade starts immediately if the
+        queue is otherwise idle, otherwise it waits its turn (queue is capped at
+        MAX_CONSTRUCTION_QUEUE_SIZE and processed one item at a time). If this
+        building already has upgrade(s) queued, this one is chained after them.
         """
-        from oensiee.village.tasks import complete_building_upgrade  # lazy to avoid circular import
-
-        cost = self.get_upgrade_cost()
-        finish_time = timezone.now() + self.get_build_time()
+        target_level = self.get_queued_level() + 1
+        cost = self.get_upgrade_cost(target_level)
 
         Village.objects.filter(id=self.village.id).update(
             wood=models.F("wood") - cost["wood"],
@@ -273,34 +391,49 @@ class BaseBuilding(models.Model):
             iron=models.F("iron") - cost["iron"],
         )
 
+        ConstructionQueueItem.objects.create(
+            village=self.village,
+            building_type=self.building_type,
+            target_level=target_level,
+        )
+
+        self.village.start_next_queued_upgrade()
+
+    def start_queued_upgrade(self, queue_item: "ConstructionQueueItem") -> None:
+        """Actually start ticking down a queued upgrade and schedule its Celery completion.
+
+        Called once the item reaches the head of the construction queue.
+        """
+        from oensiee.village.tasks import complete_building_upgrade  # lazy to avoid circular import
+
+        finish_time = timezone.now() + self.get_build_time()
+
         self.is_upgrading = True
         self.upgrade_finished_time = finish_time
         self.save(update_fields=["is_upgrading", "upgrade_finished_time"])
 
-        # Schedule the upgrade for finish_time
+        queue_item.finish_time = finish_time
+        queue_item.save(update_fields=["finish_time"])
 
-        complete_building_upgrade.apply_async(
-            args=[self.__class__.__name__, self.id],
+        result = complete_building_upgrade.apply_async(
+            args=[self.__class__.__name__, self.id, queue_item.id],
             eta=finish_time,
         )
+        queue_item.celery_task_id = result.id
+        queue_item.save(update_fields=["celery_task_id"])
 
     def build_table_row(self, farm_capacity: int = 0, current_population: int = 0) -> dict:
+        """Build a row for the buildings table.
+
+        The cost/time/button always reflect the *next* upgrade to queue — i.e. based
+        on get_queued_level(), so a building with upgrades already queued can still
+        be chained further as long as it's under its max level and the queue has room.
+        """
         dash = {"wood": "—", "clay": "—", "iron": "—", "pop": "—"}
 
-        if self.is_upgrading:
-            remaining = self.upgrade_finished_time - timezone.now()
-            total_secs = max(0, int(remaining.total_seconds()))
-            mins, secs = divmod(total_secs, 60)
-            return {
-                "building_type": get_display_text(BUILDING_NAMES.get(self.building_type, self.building_type)),
-                "current_level": get_display_text(self.current_level),
-                **{k: get_display_text(v) for k, v in dash.items()},
-                "upgrade_time": get_display_text(f"{mins}:{secs:02d}"),
-                "upgrade_button": get_display_text(_("Upgrading…")),
-            }
-
         params = self.get_parameters()
-        at_max = self.current_level >= params.max_level
+        effective_level = self.get_queued_level()
+        at_max = effective_level >= params.max_level
 
         if at_max:
             return {
@@ -311,15 +444,16 @@ class BaseBuilding(models.Model):
                 "upgrade_button": get_display_text(_("Max")),
             }
 
-        cost = self.get_upgrade_cost()
+        cost = self.get_upgrade_cost(effective_level + 1)
         village = self.village
 
         wood_ok = village.wood >= cost["wood"]
         clay_ok = village.clay >= cost["clay"]
         iron_ok = village.iron >= cost["iron"]
         pop_ok = (current_population + cost["pop"]) <= farm_capacity
+        queue_ok = village.construction_queue.count() < MAX_CONSTRUCTION_QUEUE_SIZE
 
-        can = wood_ok and clay_ok and iron_ok and pop_ok
+        can = wood_ok and clay_ok and iron_ok and pop_ok and queue_ok
 
         if can:
             upgrade_cell = get_display_link(
@@ -339,6 +473,8 @@ class BaseBuilding(models.Model):
                 missing.append(str(_("iron")))
             if not pop_ok:
                 missing.append(str(_("population")))
+            if not queue_ok:
+                missing.append(str(_("free queue slot")))
             upgrade_cell = {
                 "label": str(_("Upgrade")),
                 "disabled": True,
@@ -355,7 +491,7 @@ class BaseBuilding(models.Model):
             "clay": cost_cell(cost["clay"], clay_ok),
             "iron": cost_cell(cost["iron"], iron_ok),
             "pop": cost_cell(cost["pop"], pop_ok),
-            "upgrade_time": get_display_text(format_timedelta(self.get_build_time())),
+            "upgrade_time": get_display_text(format_timedelta(self.get_build_time(effective_level))),
             "upgrade_button": upgrade_cell,
         }
 
@@ -369,7 +505,7 @@ class Headquarters(BaseBuilding):
 
 
 class BaseProductionBuilding:
-    def tick(self):
+    def get_hourly_production(self) -> int:
         params = self.get_parameters()
         base_production = getattr(params, "building_specific", {}).get(
             "base_production",
@@ -381,9 +517,12 @@ class BaseProductionBuilding:
             0,
         )
 
-        production_amount_per_hour = self.village.world.speed_multiplier * int(
-            base_production + production_factor ** (self.current_level),
+        return self.village.world.speed_multiplier * int(
+            base_production * (production_factor ** self.current_level),
         )
+
+    def tick(self):
+        production_amount_per_hour = self.get_hourly_production()
 
         # Could be a global env variable
         ticks_per_hour = 60
@@ -392,18 +531,26 @@ class BaseProductionBuilding:
             2,
         )  # 1 each minute
 
-        if self.building_type == "timber_camp":
-            Village.objects.filter(id=self.village.id).update(
-                wood=models.F("wood") + production_amount,
-            )
-        elif self.building_type == "clay_pit":
-            Village.objects.filter(id=self.village.id).update(
-                clay=models.F("clay") + production_amount,
-            )
-        elif self.building_type == "iron_mine":
-            Village.objects.filter(id=self.village.id).update(
-                iron=models.F("iron") + production_amount,
-            )
+        resource_field = {
+            "timber_camp": "wood",
+            "clay_pit": "clay",
+            "iron_mine": "iron",
+        }.get(self.building_type)
+
+        if resource_field is None:
+            return
+
+        warehouse = self.village.get_building_by_type("warehouse")
+        capacity = warehouse.get_capacity() if warehouse else None
+
+        village = Village.objects.get(id=self.village.id)
+        new_value = getattr(village, resource_field) + production_amount
+        if capacity is not None:
+            new_value = min(new_value, capacity)
+
+        Village.objects.filter(id=self.village.id).update(
+            **{resource_field: new_value},
+        )
 
 
 class TimberCamp(BaseProductionBuilding, BaseBuilding):

@@ -13,6 +13,7 @@ from django.views.generic.base import ContextMixin
 
 from .forms import VillageNameForm
 from .models import BUILDING_NAMES
+from .models import MAX_CONSTRUCTION_QUEUE_SIZE
 from .models import Village
 
 
@@ -60,6 +61,7 @@ class VillageDetailView(TemplateView, VillageMixin):
         village_form = VillageNameForm(instance=village)
         context["village_form"] = village_form
         buildings = village.get_buildings()
+        buildings_by_type = {b.building_type: b for b in buildings.values()}
         farm = buildings.get("Farm")
         warehouse = buildings.get("Warehouse")
         farm_capacity = farm.get_capacity() if farm else 0
@@ -67,22 +69,43 @@ class VillageDetailView(TemplateView, VillageMixin):
         context["warehouse_capacity"] = warehouse.get_capacity() if warehouse else 1000
         context["farm_capacity"] = farm_capacity
         context["current_population"] = current_population
+        context["production_rates"] = village.get_production_rates()
         context["columns"] = village.build_table_columns()
+
+        queue_items = list(village.construction_queue.all())
+
         context["rows"] = [
-            b.build_table_row(farm_capacity=farm_capacity, current_population=current_population)
+            b.build_table_row(
+                farm_capacity=farm_capacity,
+                current_population=current_population,
+            )
             for b in buildings.values()
         ]
-        context["upgrading_buildings"] = [
-            {
-                "name": str(BUILDING_NAMES.get(b.building_type, b.building_type)),
-                "current_level": b.current_level,
-                "next_level": b.current_level + 1,
-                "finish_time_iso": b.upgrade_finished_time.isoformat(),
-                "total_seconds": int(b.get_build_time().total_seconds()),
+
+        construction_queue = []
+        for position, item in enumerate(queue_items, start=1):
+            building = buildings_by_type.get(item.building_type)
+            entry = {
+                "queue_item_id": item.id,
+                "name": str(BUILDING_NAMES.get(item.building_type, item.building_type)),
+                "current_level": item.target_level - 1,
+                "next_level": item.target_level,
+                "position": position,
+                "is_active": item.finish_time is not None,
+                "finish_time_iso": None,
+                "total_seconds": None,
             }
-            for b in buildings.values()
-            if b.is_upgrading and b.upgrade_finished_time
-        ]
+            if building:
+                # target_level - 1 is the level this item starts building from —
+                # correct both for the active item and for later chained items.
+                entry["total_seconds"] = int(building.get_build_time(item.target_level - 1).total_seconds())
+            if item.finish_time:
+                entry["finish_time_iso"] = item.finish_time.isoformat()
+            construction_queue.append(entry)
+
+        context["construction_queue"] = construction_queue
+        context["queue_size"] = len(construction_queue)
+        context["max_queue_size"] = MAX_CONSTRUCTION_QUEUE_SIZE
         return context
 
 
@@ -90,8 +113,8 @@ village_detail_view = VillageDetailView.as_view()
 
 
 _UPGRADE_ERRORS = {
-    "already_upgrading": _("This building is already being upgraded."),
     "max_level": _("This building is already at its maximum level."),
+    "queue_full": _("The construction queue is full."),
     "not_enough_wood": _("Not enough wood."),
     "not_enough_clay": _("Not enough clay."),
     "not_enough_iron": _("Not enough iron."),
@@ -126,3 +149,26 @@ class UpgradeBuildingView(View, VillageMixin):
 
 
 upgrade_building_view = UpgradeBuildingView.as_view()
+
+
+class CancelQueueItemView(View, VillageMixin):
+    def get(self, request, *args, **kwargs):
+        village = self.get_context_data(**kwargs)["village"]
+        queue_item_id = kwargs.get("queue_item_id")
+
+        ok, reason = village.cancel_queue_item(queue_item_id)
+        if ok:
+            messages.success(request, _("Upgrade cancelled, resources refunded."))
+        elif reason == "not_found":
+            messages.error(request, _("Queued upgrade not found."))
+        else:
+            messages.error(request, _("Could not cancel this upgrade."))
+
+        return redirect(
+            "village:detail",
+            world_id=village.world.id,
+            village_id=village.id,
+        )
+
+
+cancel_queue_item_view = CancelQueueItemView.as_view()
