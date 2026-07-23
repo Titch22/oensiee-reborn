@@ -162,7 +162,7 @@ _UPGRADE_ERRORS = {
 
 
 class UpgradeBuildingView(View, VillageMixin):
-    def get(self, request, *args, **kwargs):
+    def post(self, request, *args, **kwargs):
         village = self.get_context_data(**kwargs)["village"]
         building_type = kwargs.get("building_type")
         building = village.get_building_by_type(building_type)

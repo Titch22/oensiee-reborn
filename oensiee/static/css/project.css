@@ -257,6 +257,27 @@ a.btn:active {
   font-style: italic;
 }
 
+/* Table action forms (e.g. Upgrade) — a <form>+<button> made to look like a plain link */
+.table-action-form {
+  display: inline;
+  margin: 0;
+}
+
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: #0d6efd;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  color: #0a58ca;
+}
+
 /* Construction queue */
 .construction-queue {
   background: linear-gradient(135deg, #1a1208, #2e1f0a);

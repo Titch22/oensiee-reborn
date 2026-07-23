@@ -518,13 +518,13 @@ class BaseBuilding(models.Model):
         can = wood_ok and clay_ok and iron_ok and pop_ok and queue_ok
 
         if can:
-            upgrade_cell = get_display_link(
-                reverse(
+            upgrade_cell = {
+                "action": reverse(
                     "village:upgrade",
                     args=[village.world.id, village.id, self.building_type],
                 ),
-                _("Upgrade"),
-            )
+                "label": str(_("Upgrade")),
+            }
         else:
             missing = []
             if not wood_ok:
