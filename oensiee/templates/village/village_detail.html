@@ -64,6 +64,9 @@
             {% else %}
               <span class="construction-timer-pending">{% translate "Waiting…" %}</span>
             {% endif %}
+            <a class="construction-cancel"
+               href="{% url 'village:cancel_upgrade' village.world.id village.id item.queue_item_id %}"
+               onclick="return confirm('{% translate "Cancel this upgrade and refund its resources?" %}')">{% translate "Cancel" %}</a>
           </div>
         {% endfor %}
       </div>
@@ -103,7 +106,7 @@
         const now = Date.now();
         document.querySelectorAll('.construction-item').forEach(item => {
           const timerEl = item.querySelector('.construction-timer');
-          if (!timerEl.dataset.finish) return;
+          if (!timerEl || !timerEl.dataset.finish) return;
           const fillEl = item.querySelector('.construction-progress-fill');
           const finish = new Date(timerEl.dataset.finish).getTime();
           const total = parseInt(timerEl.dataset.total, 10) * 1000;

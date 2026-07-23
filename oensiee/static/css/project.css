@@ -392,6 +392,22 @@ a.btn:active {
   text-align: right;
 }
 
+.construction-cancel {
+  flex-shrink: 0;
+  color: #d98c8c;
+  font-size: 0.78rem;
+  text-decoration: none;
+  border: 1px solid rgba(217, 140, 140, 0.4);
+  border-radius: 4px;
+  padding: 0.2rem 0.5rem;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.construction-cancel:hover {
+  background: rgba(217, 140, 140, 0.15);
+  color: #f5b8b8;
+}
+
 /* Rename section */
 .rename-section h3 {
   color: #2c1810;
