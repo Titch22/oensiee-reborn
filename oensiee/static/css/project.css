@@ -420,15 +420,30 @@ a.btn:active {
 /* Building detail page */
 .building-back-link {
   display: inline-block;
-  color: #c4a46b;
+  color: #8b6914;
   font-size: 0.85rem;
   text-decoration: none;
   margin-bottom: 0.4rem;
 }
 
 .building-back-link:hover {
-  color: #f5deb3;
+  color: #2c1810;
   text-decoration: underline;
+}
+
+.building-title {
+  margin-bottom: 1.25rem;
+}
+
+.building-title h1 {
+  color: #2c1810;
+  margin: 0 0 0.15rem;
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.building-title .village-coords {
+  color: #6b4c2a;
 }
 
 .building-description {
@@ -454,11 +469,34 @@ a.btn:active {
 
 .building-information h2,
 .building-requirements h2,
-.building-levels-section h2 {
+.building-levels-section h2,
+.building-misc-section h2 {
   color: #2c1810;
   border-bottom: 2px solid #8b6914;
   padding-bottom: 0.35rem;
   margin-bottom: 0.75rem;
+}
+
+.building-misc-section {
+  margin-bottom: 1.25rem;
+}
+
+.building-misc-scroll {
+  max-height: 500px;
+  overflow-y: auto;
+  border: 1px solid #c4a46b;
+  border-radius: 6px;
+}
+
+.building-misc-scroll table {
+  margin-bottom: 0;
+}
+
+.building-misc-scroll thead th {
+  position: sticky;
+  top: 0;
+  background: #fff8ea;
+  z-index: 1;
 }
 
 .building-requirements ul {
@@ -484,7 +522,8 @@ a.btn:active {
   background: rgba(178, 34, 34, 0.08);
 }
 
-.building-levels-table tbody tr.current-level-row {
+.building-levels-table tbody tr.current-level-row,
+.building-misc-table tbody tr.current-level-row {
   background-color: rgba(139, 105, 20, 0.15);
   font-weight: 600;
 }

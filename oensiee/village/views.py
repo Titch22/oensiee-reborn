@@ -30,6 +30,13 @@ class VillageMixin(LoginRequiredMixin, ContextMixin):
             owner=self.request.user,
         )
         context["village"] = village
+
+        farm = village.get_building_by_type("farm")
+        warehouse = village.get_building_by_type("warehouse")
+        context["farm_capacity"] = farm.get_capacity() if farm else 0
+        context["warehouse_capacity"] = warehouse.get_capacity() if warehouse else 1000
+        context["current_population"] = village.get_population()
+        context["production_rates"] = village.get_production_rates()
         return context
 
 
@@ -63,14 +70,8 @@ class VillageDetailView(TemplateView, VillageMixin):
         context["village_form"] = village_form
         buildings = village.get_buildings()
         buildings_by_type = {b.building_type: b for b in buildings.values()}
-        farm = buildings.get("Farm")
-        warehouse = buildings.get("Warehouse")
-        farm_capacity = farm.get_capacity() if farm else 0
-        current_population = village.get_population()
-        context["warehouse_capacity"] = warehouse.get_capacity() if warehouse else 1000
-        context["farm_capacity"] = farm_capacity
-        context["current_population"] = current_population
-        context["production_rates"] = village.get_production_rates()
+        farm_capacity = context["farm_capacity"]
+        current_population = context["current_population"]
         context["columns"] = village.build_table_columns()
 
         queue_items = list(village.queue.items.all())
@@ -144,6 +145,7 @@ class BuildingDetailView(TemplateView, VillageMixin):
         context["information"] = params.information
         context["requirements"] = requirements
         context["level_table"] = building.get_level_table()
+        context["misc_infos"] = building.misc_infos()
         return context
 
 

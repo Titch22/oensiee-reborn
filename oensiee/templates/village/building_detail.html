@@ -4,7 +4,9 @@
 {% block title %}{{ building_name }} - {{ village.name }}{% endblock title %}
 
 {% block content %}
-  <div class="village-header">
+  {% include "components/village_header.html" %}
+
+  <div class="building-title">
     <a class="building-back-link" href="{% url 'village:detail' village.world.id village.id %}">&larr; {{ village.name }}</a>
     <h1>{{ building_name }}</h1>
     <span class="village-coords">{% translate "Level" %} {{ building.current_level }}</span>
@@ -35,5 +37,29 @@
       </ul>
     </div>
   {% endif %}
+
+  {% for info in misc_infos %}
+    <div class="building-misc-section">
+      <h2>{{ info.label }}</h2>
+      <div class="building-misc-scroll">
+        <table class="table building-misc-table">
+          <thead>
+            <tr>
+              <th>{% translate "Level" %}</th>
+              <th>{{ info.label }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in info.rows %}
+              <tr class="{% if row.level == building.current_level %}current-level-row{% endif %}">
+                <td>{{ row.level }}</td>
+                <td>{{ row.value }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endfor %}
 
 {% endblock content %}

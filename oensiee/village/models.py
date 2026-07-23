@@ -364,6 +364,15 @@ class BaseBuilding(models.Model):
             for level in range(1, params.max_level + 1)
         ]
 
+    def misc_infos(self) -> list[dict]:
+        """Building-specific per-level stat table(s) for the building info page (e.g. production,
+        capacity). Overridden per building type; empty by default. Shape is always uniform so the
+        template can render any building's misc info with a single generic loop:
+
+            [{"label": <str>, "rows": [{"level": <int>, "value": <str>}, ...]}, ...]
+        """
+        return []
+
     def can_upgrade(self) -> tuple[bool, str]:
         """Check whether this building can be upgraded.
 
@@ -558,7 +567,7 @@ class Headquarters(BaseBuilding):
 
 
 class BaseProductionBuilding:
-    def get_hourly_production(self) -> int:
+    def get_hourly_production(self, at_level: int | None = None) -> int:
         params = self.get_parameters()
         base_production = getattr(params, "building_specific", {}).get(
             "base_production",
@@ -570,9 +579,22 @@ class BaseProductionBuilding:
             0,
         )
 
+        level = self.current_level if at_level is None else at_level
         return self.village.world.speed_multiplier * int(
-            base_production * (production_factor ** self.current_level),
+            base_production * (production_factor ** level),
         )
+
+    def misc_infos(self) -> list[dict]:
+        params = self.get_parameters()
+        return [
+            {
+                "label": _("Production per hour"),
+                "rows": [
+                    {"level": level, "value": self.get_hourly_production(level)}
+                    for level in range(1, params.max_level + 1)
+                ],
+            },
+        ]
 
     def tick(self):
         production_amount_per_hour = self.get_hourly_production()
@@ -637,14 +659,27 @@ class Farm(BaseBuilding):
         editable=False,
     )
 
-    def get_capacity(self) -> int:
-        """Population capacity at current level. Formula: base * factor^(level-1)."""
+    def get_capacity(self, at_level: int | None = None) -> int:
+        """Population capacity at `at_level` (defaults to current_level). Formula: base * factor^(level-1)."""
         params = self.get_parameters()
         base = params.building_specific.get("base_population", 240)
         factor = params.building_specific.get("pop_growth_factor", 1.17)
-        if self.current_level <= 0:
+        level = self.current_level if at_level is None else at_level
+        if level <= 0:
             return 0
-        return int(base * factor ** (self.current_level - 1))
+        return int(base * factor ** (level - 1))
+
+    def misc_infos(self) -> list[dict]:
+        params = self.get_parameters()
+        return [
+            {
+                "label": _("Population capacity"),
+                "rows": [
+                    {"level": level, "value": self.get_capacity(level)}
+                    for level in range(1, params.max_level + 1)
+                ],
+            },
+        ]
 
 
 class Warehouse(BaseBuilding):
@@ -654,8 +689,21 @@ class Warehouse(BaseBuilding):
         editable=False,
     )
 
-    def get_capacity(self) -> int:
+    def get_capacity(self, at_level: int | None = None) -> int:
         params = self.get_parameters()
         base = params.building_specific.get("base_capacity", 1000)
         factor = params.building_specific.get("capacity_factor", 1.229)
-        return int(base * factor ** self.current_level)
+        level = self.current_level if at_level is None else at_level
+        return int(base * factor ** level)
+
+    def misc_infos(self) -> list[dict]:
+        params = self.get_parameters()
+        return [
+            {
+                "label": _("Capacity"),
+                "rows": [
+                    {"level": level, "value": self.get_capacity(level)}
+                    for level in range(1, params.max_level + 1)
+                ],
+            },
+        ]
