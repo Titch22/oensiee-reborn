@@ -92,6 +92,7 @@ class Village(models.Model):
         on_delete=models.SET_NULL,
         related_name="villages",
         null=True,
+        blank=True,
     )
 
     objects = VillageManager()
