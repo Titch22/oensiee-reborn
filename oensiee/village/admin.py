@@ -97,7 +97,7 @@ class VillageAdmin(admin.ModelAdmin):
 class ConstructionQueueItemAdmin(admin.ModelAdmin):
     list_display = pick_available_fields(
         ConstructionQueueItem,
-        ("id", "village", "building_type", "target_level", "queued_at", "finish_time"),
+        ("id", "queue", "building_type", "target_level", "queued_at", "finish_time"),
     )
-    list_filter = list(pick_available_fields(ConstructionQueueItem, ("village",)))
+    list_filter = list(pick_available_fields(ConstructionQueueItem, ("queue",)))
     ordering = ("queued_at", "id")

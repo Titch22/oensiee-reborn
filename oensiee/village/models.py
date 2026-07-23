@@ -12,6 +12,10 @@ from oensiee.village.helpers import get_display_text
 from oensiee.world.fixtures.buildings import BUILDING_PARAMETERS
 from oensiee.world.fixtures.buildings import BuildingParameters
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 MAX_CONSTRUCTION_QUEUE_SIZE = 5
 
 BUILDING_NAMES = {
@@ -63,6 +67,8 @@ class VillageManager(models.Manager):
         ]
         for building in existing_buildings:
             building.objects.create(village=created_village)
+
+        ConstructionQueue.objects.create(village=created_village)
 
         return created_village
 
@@ -171,10 +177,10 @@ class Village(models.Model):
 
     def start_next_queued_upgrade(self) -> None:
         """Start the next pending construction queue item, if none is currently active."""
-        if self.construction_queue.filter(finish_time__isnull=False).exists():
+        if self.queue.items.filter(finish_time__isnull=False).exists():
             return
 
-        next_item = self.construction_queue.filter(finish_time__isnull=True).first()
+        next_item = self.queue.items.filter(finish_time__isnull=True).first()
         if next_item is None:
             return
 
@@ -192,13 +198,13 @@ class Village(models.Model):
 
         Returns (True, "") on success, or (False, reason_key) on failure.
         """
-        item = self.construction_queue.filter(id=queue_item_id).first()
+        item = self.queue.items.filter(id=queue_item_id).first()
         if item is None:
             return False, "not_found"
 
         building = self.get_building_by_type(item.building_type)
         chained_items = list(
-            self.construction_queue.filter(building_type=item.building_type, id__gte=item.id),
+            self.queue.items.filter(building_type=item.building_type, id__gte=item.id),
         )
         active_item = next((i for i in chained_items if i.finish_time is not None), None)
 
@@ -234,12 +240,30 @@ class Village(models.Model):
         return True, ""
 
 
-class ConstructionQueueItem(models.Model):
+class ConstructionQueue(models.Model):
+    """Permanent, one-per-village container for that village's ConstructionQueueItem rows.
+
+    Created up front in VillageManager.create(), the same way Headquarters/Warehouse/etc.
+    are — a village always has exactly one of these, even with zero queued items.
+    """
+
     id = models.AutoField(primary_key=True)
-    village = models.ForeignKey(
+    village = models.OneToOneField(
         Village,
         on_delete=models.CASCADE,
-        related_name="construction_queue",
+        related_name="queue",
+    )
+
+    def __str__(self):
+        return f"Construction queue for {self.village.name}"
+
+
+class ConstructionQueueItem(models.Model):
+    id = models.AutoField(primary_key=True)
+    queue = models.ForeignKey(
+        ConstructionQueue,
+        on_delete=models.CASCADE,
+        related_name="items",
     )
     building_type = models.CharField(max_length=100)
     target_level = models.IntegerField()
@@ -254,7 +278,7 @@ class ConstructionQueueItem(models.Model):
         ordering = ["queued_at", "id"]
 
     def __str__(self):
-        return f"{self.building_type} -> lvl {self.target_level} in {self.village.name}"
+        return f"{self.building_type} -> lvl {self.target_level} in {self.queue.village.name}"
 
 
 class BaseBuildingManager(models.Manager):
@@ -303,7 +327,7 @@ class BaseBuilding(models.Model):
 
     def get_queued_level(self) -> int:
         """Level this building will be at once all of its already-queued upgrades complete."""
-        already_queued = self.village.construction_queue.filter(building_type=self.building_type).count()
+        already_queued = self.village.queue.items.filter(building_type=self.building_type).count()
         return self.current_level + already_queued
 
     def get_upgrade_cost(self, target_level: int | None = None) -> dict[str, int]:
@@ -348,7 +372,7 @@ class BaseBuilding(models.Model):
         if effective_level >= params.max_level:
             return False, "max_level"
 
-        if village.construction_queue.count() >= MAX_CONSTRUCTION_QUEUE_SIZE:
+        if village.queue.items.count() >= MAX_CONSTRUCTION_QUEUE_SIZE:
             return False, "queue_full"
 
         cost = self.get_upgrade_cost(effective_level + 1)
@@ -392,7 +416,7 @@ class BaseBuilding(models.Model):
         )
 
         ConstructionQueueItem.objects.create(
-            village=self.village,
+            queue=self.village.queue,
             building_type=self.building_type,
             target_level=target_level,
         )
@@ -410,6 +434,8 @@ class BaseBuilding(models.Model):
         from oensiee.village.tasks import complete_building_upgrade  # lazy to avoid circular import
 
         finish_time = timezone.now() + self.get_build_time()
+
+        logger.info("start_queue_upgrade", queue_item)
 
         self.is_upgrading = True
         self.upgrade_finished_time = finish_time
@@ -458,7 +484,7 @@ class BaseBuilding(models.Model):
         clay_ok = village.clay >= cost["clay"]
         iron_ok = village.iron >= cost["iron"]
         pop_ok = (current_population + cost["pop"]) <= farm_capacity
-        queue_ok = village.construction_queue.count() < MAX_CONSTRUCTION_QUEUE_SIZE
+        queue_ok = village.queue.items.count() < MAX_CONSTRUCTION_QUEUE_SIZE
 
         can = wood_ok and clay_ok and iron_ok and pop_ok and queue_ok
 
