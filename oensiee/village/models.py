@@ -186,7 +186,9 @@ class Village(models.Model):
         building.start_queued_upgrade(next_item)
 
     def cancel_queue_item(self, queue_item_id: int) -> tuple[bool, str]:
-        """Cancel a queued (or actively building) upgrade and fully refund its cost.
+        """Cancel a queued (or actively building) upgrade, along with any other queued
+        upgrades chained *after* it for the same building, fully refunding all of them.
+        Upgrades for the same building queued *before* it are left untouched.
 
         Returns (True, "") on success, or (False, reason_key) on failure.
         """
@@ -195,29 +197,38 @@ class Village(models.Model):
             return False, "not_found"
 
         building = self.get_building_by_type(item.building_type)
-        was_active = item.finish_time is not None
+        chained_items = list(
+            self.construction_queue.filter(building_type=item.building_type, id__gte=item.id),
+        )
+        active_item = next((i for i in chained_items if i.finish_time is not None), None)
 
         if building is not None:
-            refund = building.get_upgrade_cost(item.target_level)
+            total_refund = {"wood": 0, "clay": 0, "iron": 0}
+            for chained_item in chained_items:
+                cost = building.get_upgrade_cost(chained_item.target_level)
+                for resource in total_refund:
+                    total_refund[resource] += cost[resource]
+
             Village.objects.filter(id=self.id).update(
-                wood=models.F("wood") + refund["wood"],
-                clay=models.F("clay") + refund["clay"],
-                iron=models.F("iron") + refund["iron"],
+                wood=models.F("wood") + total_refund["wood"],
+                clay=models.F("clay") + total_refund["clay"],
+                iron=models.F("iron") + total_refund["iron"],
             )
 
-            if was_active:
-                if item.celery_task_id:
+            if active_item is not None:
+                if active_item.celery_task_id:
                     from oensiee.village.tasks import complete_building_upgrade  # lazy to avoid circular import
 
-                    complete_building_upgrade.AsyncResult(item.celery_task_id).revoke()
+                    complete_building_upgrade.AsyncResult(active_item.celery_task_id).revoke()
 
                 building.is_upgrading = False
                 building.upgrade_finished_time = None
                 building.save(update_fields=["is_upgrading", "upgrade_finished_time"])
 
-        item.delete()
+        for chained_item in chained_items:
+            chained_item.delete()
 
-        if was_active:
+        if active_item is not None:
             self.start_next_queued_upgrade()
 
         return True, ""

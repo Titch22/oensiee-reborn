@@ -65,8 +65,7 @@
               <span class="construction-timer-pending">{% translate "Waiting…" %}</span>
             {% endif %}
             <a class="construction-cancel"
-               href="{% url 'village:cancel_upgrade' village.world.id village.id item.queue_item_id %}"
-               onclick="return confirm('{% translate "Cancel this upgrade and refund its resources?" %}')">{% translate "Cancel" %}</a>
+               href="{% url 'village:cancel_upgrade' village.world.id village.id item.queue_item_id %}">{% translate "Cancel" %}</a>
           </div>
         {% endfor %}
       </div>
