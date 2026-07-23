@@ -59,6 +59,8 @@ class BuildingParameters:
     build_time_factor: float
     requirements: list
     building_specific: dict
+    description: str = ""
+    information: str = ""
 
 
 base_buildings = {
@@ -101,6 +103,8 @@ def _make_params(slug: str, b: dict) -> BuildingParameters:
         build_time_factor=b["build_time_factor"],
         requirements=b["requirements"],
         building_specific=b["building_specific"],
+        description=b.get("description", ""),
+        information=b.get("information", ""),
     )
 
 

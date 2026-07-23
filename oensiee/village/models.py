@@ -352,6 +352,18 @@ class BaseBuilding(models.Model):
         raw = params.base_build_time * (params.build_time_factor ** level)
         return raw / (speed * hq_bonus)
 
+    def get_level_table(self) -> list[dict]:
+        """Cost/time to reach each level from 1 to max_level, for the building info page."""
+        params = self.get_parameters()
+        return [
+            {
+                "level": level,
+                "cost": self.get_upgrade_cost(level),
+                "build_time": format_timedelta(self.get_build_time(level - 1)),
+            }
+            for level in range(1, params.max_level + 1)
+        ]
+
     def can_upgrade(self) -> tuple[bool, str]:
         """Check whether this building can be upgraded.
 
@@ -468,9 +480,17 @@ class BaseBuilding(models.Model):
         effective_level = self.get_queued_level()
         at_max = effective_level >= params.max_level
 
+        building_type_cell = get_display_link(
+            reverse(
+                "village:building_detail",
+                args=[self.village.world.id, self.village.id, self.building_type],
+            ),
+            BUILDING_NAMES.get(self.building_type, self.building_type),
+        )
+
         if at_max:
             return {
-                "building_type": get_display_text(BUILDING_NAMES.get(self.building_type, self.building_type)),
+                "building_type": building_type_cell,
                 "current_level": get_display_text(self.current_level),
                 **{k: get_display_text(v) for k, v in dash.items()},
                 "upgrade_time": get_display_text("—"),
@@ -518,7 +538,7 @@ class BaseBuilding(models.Model):
             return {"label": value, "css_class": "" if ok else "cost-insufficient"}
 
         return {
-            "building_type": get_display_text(BUILDING_NAMES.get(self.building_type, self.building_type)),
+            "building_type": building_type_cell,
             "current_level": get_display_text(self.current_level),
             "wood": cost_cell(cost["wood"], wood_ok),
             "clay": cost_cell(cost["clay"], clay_ok),

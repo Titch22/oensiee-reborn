@@ -1,5 +1,6 @@
+from django.utils.translation import gettext_lazy as _
+
 timber_camp = {
-    "building": "Timber Camp",
     "max_level": 30,
     "min_level": 0,
     "wood": 50,
@@ -17,4 +18,8 @@ timber_camp = {
         "base_production": 30,
         "production_factor": 1.16,
     },
+    "information": _(
+        "Harvests wood from the surrounding forests, one of the three core resources "
+        "needed for construction and unit training.",
+    ),
 }

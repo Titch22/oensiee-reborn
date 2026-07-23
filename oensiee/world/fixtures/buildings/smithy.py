@@ -1,5 +1,6 @@
+from django.utils.translation import gettext_lazy as _
+
 smithy = {
-    "building": "Smithy",
     "max_level": 20,
     "min_level": 0,
     "wood": 220,
@@ -13,8 +14,9 @@ smithy = {
     "base_build_time": "1h20m",
     "build_time_factor": 1.2,
     "requirements": [
-        {"building": "Headquarters", "level": 5},
-        {"building": "Barracks", "level": 1},
+        {"building": "headquarters", "level": 5},
+        {"building": "barracks", "level": 1},
     ],
     "building_specific": {},
+    "information": _("Researches and forges improved weaponry for your troops."),
 }

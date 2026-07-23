@@ -1,5 +1,6 @@
+from django.utils.translation import gettext_lazy as _
+
 hiding_place = {
-    "building": "Hiding Place",
     "max_level": 10,
     "min_level": 0,
     "wood": 50,
@@ -14,4 +15,5 @@ hiding_place = {
     "build_time_factor": 1.2,
     "requirements": [],
     "building_specific": {},
+    "information": _("Conceals a portion of your resources from enemy raiders."),
 }

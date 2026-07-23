@@ -1,5 +1,6 @@
+from django.utils.translation import gettext_lazy as _
+
 farm = {
-    "building": "Farm",
     "max_level": 30,
     "min_level": 1,
     "wood": 45,
@@ -17,4 +18,7 @@ farm = {
         "base_population": 240,
         "pop_growth_factor": 1.17,
     },
+    "information": _(
+        "Feeds your population, determining how many troops and workers your village can support.",
+    ),
 }

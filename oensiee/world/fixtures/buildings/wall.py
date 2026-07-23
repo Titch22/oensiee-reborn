@@ -1,5 +1,6 @@
+from django.utils.translation import gettext_lazy as _
+
 wall = {
-    "building": "Wall",
     "max_level": 20,
     "min_level": 0,
     "wood": 50,
@@ -13,7 +14,8 @@ wall = {
     "base_build_time": "48m",
     "build_time_factor": 1.2,
     "requirements": [
-        {"building": "Barracks", "level": 1},
+        {"building": "barracks", "level": 1},
     ],
     "building_specific": {},
+    "information": _("Fortifies your village, boosting its defense against incoming attacks."),
 }

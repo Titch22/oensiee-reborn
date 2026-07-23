@@ -1,5 +1,6 @@
+from django.utils.translation import gettext_lazy as _
+
 rally_point = {
-    "building": "Rally Point",
     "max_level": 1,
     "min_level": 0,
     "wood": 10,
@@ -14,4 +15,5 @@ rally_point = {
     "build_time_factor": 1.2,
     "requirements": [],
     "building_specific": {},
+    "information": _("Coordinates troop movements, attacks, and support between villages."),
 }

@@ -1,5 +1,6 @@
+from django.utils.translation import gettext_lazy as _
+
 headquarters = {
-    "building": "Headquarters",
     "max_level": 30,
     "min_level": 1,
     "wood": 90,
@@ -14,4 +15,7 @@ headquarters = {
     "build_time_factor": 1.2,
     "requirements": [],
     "building_specific": {},
+    "information": _(
+        "The heart of your village. Upgrading it speeds up construction across all your buildings.",
+    ),
 }

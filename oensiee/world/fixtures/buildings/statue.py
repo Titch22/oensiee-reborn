@@ -1,5 +1,6 @@
+from django.utils.translation import gettext_lazy as _
+
 statue = {
-    "building": "Statue",
     "max_level": 1,
     "min_level": 0,
     "wood": 220,
@@ -14,4 +15,5 @@ statue = {
     "build_time_factor": 1.2,
     "requirements": [],
     "building_specific": {},
+    "information": _("A monument celebrating your village's achievements."),
 }

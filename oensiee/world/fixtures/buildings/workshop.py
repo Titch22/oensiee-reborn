@@ -1,5 +1,6 @@
+from django.utils.translation import gettext_lazy as _
+
 workshop = {
-    "building": "Workshop",
     "max_level": 15,
     "min_level": 0,
     "wood": 300,
@@ -13,8 +14,9 @@ workshop = {
     "base_build_time": "1h20m",
     "build_time_factor": 1.2,
     "requirements": [
-        {"building": "Headquarters", "level": 10},
-        {"building": "Smithy", "level": 10},
+        {"building": "headquarters", "level": 10},
+        {"building": "smithy", "level": 10},
     ],
     "building_specific": {},
+    "information": _("Constructs siege engines such as rams and catapults for sieging enemy walls."),
 }
