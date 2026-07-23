@@ -318,15 +318,15 @@ class BaseBuilding(models.Model):
         }
 
     def get_build_time(self, at_level: int | None = None) -> timedelta:
-        """Build duration for upgrading from `at_level` (defaults to current_level), scaled by world speed."""
+        """Build duration for upgrading from `at_level` (defaults to current_level), scaled by world speed and HQ level."""
         params = self.get_parameters()
         speed = self.village.world.speed_multiplier or 1
         level = self.current_level if at_level is None else at_level
-        # TODO : consider level of headquarters
         headquarters_lvl = self.village.get_building_by_type('headquarters').current_level
-        # very basic calculation for now
+        # Each HQ level beyond 1 gives a 5% build-time reduction 
+        hq_bonus = 1 + 0.05 * (headquarters_lvl - 1)
         raw = params.base_build_time * (params.build_time_factor ** level)
-        return raw / (speed * headquarters_lvl)
+        return raw / (speed * hq_bonus)
 
     def can_upgrade(self) -> tuple[bool, str]:
         """Check whether this building can be upgraded.
