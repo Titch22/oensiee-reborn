@@ -1,5 +1,6 @@
+from django.utils.translation import gettext_lazy as _
+
 clay_pit = {
-    "building": "Clay Pit",
     "max_level": 30,
     "min_level": 0,
     "wood": 65,
@@ -17,4 +18,7 @@ clay_pit = {
         "base_production": 30,
         "production_factor": 1.16,
     },
+    "information": _(
+        "Extracts clay from local deposits, used extensively in buildings and equipment.",
+    ),
 }

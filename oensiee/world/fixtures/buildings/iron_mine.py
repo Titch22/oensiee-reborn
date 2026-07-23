@@ -1,5 +1,6 @@
+from django.utils.translation import gettext_lazy as _
+
 iron_mine = {
-    "building": "Iron Mine",
     "max_level": 30,
     "min_level": 0,
     "wood": 75,
@@ -17,4 +18,7 @@ iron_mine = {
         "base_production": 30,
         "production_factor": 1.16,
     },
+    "information": _(
+        "Mines iron ore, essential for weapons, armor, and advanced constructions.",
+    ),
 }

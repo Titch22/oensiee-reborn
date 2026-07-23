@@ -1,5 +1,6 @@
+from django.utils.translation import gettext_lazy as _
+
 market = {
-    "building": "Market",
     "max_level": 25,
     "min_level": 0,
     "wood": 100,
@@ -13,8 +14,9 @@ market = {
     "base_build_time": "36m",
     "build_time_factor": 1.2,
     "requirements": [
-        {"building": "Headquarters", "level": 3},
-        {"building": "Warehouse", "level": 2},
+        {"building": "headquarters", "level": 3},
+        {"building": "warehouse", "level": 2},
     ],
     "building_specific": {},
+    "information": _("Enables trading resources with other villages via merchants."),
 }

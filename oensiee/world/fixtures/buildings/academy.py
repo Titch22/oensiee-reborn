@@ -1,5 +1,6 @@
+from django.utils.translation import gettext_lazy as _
+
 academy = {
-    "building": "Academy",
     "max_level": 1,
     "min_level": 0,
     "wood": 15000,
@@ -13,9 +14,10 @@ academy = {
     "base_build_time": "5d10h24m",
     "build_time_factor": 1.2,
     "requirements": [
-        {"building": "Headquarters", "level": 20},
-        {"building": "Smithy", "level": 10},
-        {"building": "Market", "level": 10},
+        {"building": "headquarters", "level": 20},
+        {"building": "smithy", "level": 10},
+        {"building": "market", "level": 10},
     ],
     "building_specific": {},
+    "information": _("Trains nobles capable of taking control of enemy villages."),
 }

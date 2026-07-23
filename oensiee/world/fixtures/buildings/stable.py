@@ -1,5 +1,6 @@
+from django.utils.translation import gettext_lazy as _
+
 stable = {
-    "building": "Stable",
     "max_level": 20,
     "min_level": 0,
     "wood": 270,
@@ -13,9 +14,12 @@ stable = {
     "base_build_time": "1h20m",
     "build_time_factor": 1.2,
     "requirements": [
-        {"building": "Barracks", "level": 5},
-        {"building": "Headquarters", "level": 10},
-        {"building": "Smithy", "level": 3},
+        {"building": "barracks", "level": 5},
+        {"building": "headquarters", "level": 10},
+        {"building": "smithy", "level": 3},
     ],
     "building_specific": {},
+    "information": _(
+        "Trains cavalry units, faster and more powerful than infantry but costlier to raise.",
+    ),
 }

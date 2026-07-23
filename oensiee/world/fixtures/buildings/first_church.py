@@ -1,5 +1,6 @@
+from django.utils.translation import gettext_lazy as _
+
 first_church = {
-    "building": "First Church",
     "max_level": 1,
     "min_level": 0,
     "wood": 160,
@@ -14,4 +15,5 @@ first_church = {
     "build_time_factor": 1.2,
     "requirements": [],
     "building_specific": {},
+    "information": _("The founding church of your village, projecting faith over a wide surrounding area."),
 }

@@ -1,5 +1,6 @@
+from django.utils.translation import gettext_lazy as _
+
 watchtower = {
-    "building": "Watchtower",
     "max_level": 20,
     "min_level": 0,
     "wood": 12000,
@@ -14,4 +15,5 @@ watchtower = {
     "build_time_factor": 1.2,
     "requirements": [],
     "building_specific": {},
+    "information": _("Keeps watch over the surrounding area, giving early warning of incoming threats."),
 }

@@ -1,5 +1,6 @@
+from django.utils.translation import gettext_lazy as _
+
 warehouse = {
-    "building": "Warehouse",
     "max_level": 30,
     "min_level": 1,
     "wood": 60,
@@ -17,4 +18,7 @@ warehouse = {
         "base_capacity": 1000,
         "capacity_factor": 1.229,
     },
+    "information": _(
+        "Stores your village's resources, protecting a portion of them from being plundered.",
+    ),
 }
