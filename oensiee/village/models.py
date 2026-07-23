@@ -456,8 +456,6 @@ class BaseBuilding(models.Model):
 
         finish_time = timezone.now() + self.get_build_time()
 
-        logger.info("start_queue_upgrade", queue_item)
-
         self.is_upgrading = True
         self.upgrade_finished_time = finish_time
         self.save(update_fields=["is_upgrading", "upgrade_finished_time"])
