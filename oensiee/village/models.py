@@ -12,6 +12,10 @@ from oensiee.village.helpers import get_display_text
 from oensiee.world.fixtures.buildings import BUILDING_PARAMETERS
 from oensiee.world.fixtures.buildings import BuildingParameters
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 MAX_CONSTRUCTION_QUEUE_SIZE = 5
 
 BUILDING_NAMES = {
@@ -63,6 +67,8 @@ class VillageManager(models.Manager):
         ]
         for building in existing_buildings:
             building.objects.create(village=created_village)
+
+        ConstructionQueue.objects.create(village=created_village)
 
         return created_village
 
@@ -171,10 +177,10 @@ class Village(models.Model):
 
     def start_next_queued_upgrade(self) -> None:
         """Start the next pending construction queue item, if none is currently active."""
-        if self.construction_queue.filter(finish_time__isnull=False).exists():
+        if self.queue.items.filter(finish_time__isnull=False).exists():
             return
 
-        next_item = self.construction_queue.filter(finish_time__isnull=True).first()
+        next_item = self.queue.items.filter(finish_time__isnull=True).first()
         if next_item is None:
             return
 
@@ -192,13 +198,13 @@ class Village(models.Model):
 
         Returns (True, "") on success, or (False, reason_key) on failure.
         """
-        item = self.construction_queue.filter(id=queue_item_id).first()
+        item = self.queue.items.filter(id=queue_item_id).first()
         if item is None:
             return False, "not_found"
 
         building = self.get_building_by_type(item.building_type)
         chained_items = list(
-            self.construction_queue.filter(building_type=item.building_type, id__gte=item.id),
+            self.queue.items.filter(building_type=item.building_type, id__gte=item.id),
         )
         active_item = next((i for i in chained_items if i.finish_time is not None), None)
 
@@ -234,12 +240,30 @@ class Village(models.Model):
         return True, ""
 
 
-class ConstructionQueueItem(models.Model):
+class ConstructionQueue(models.Model):
+    """Permanent, one-per-village container for that village's ConstructionQueueItem rows.
+
+    Created up front in VillageManager.create(), the same way Headquarters/Warehouse/etc.
+    are — a village always has exactly one of these, even with zero queued items.
+    """
+
     id = models.AutoField(primary_key=True)
-    village = models.ForeignKey(
+    village = models.OneToOneField(
         Village,
         on_delete=models.CASCADE,
-        related_name="construction_queue",
+        related_name="queue",
+    )
+
+    def __str__(self):
+        return f"Construction queue for {self.village.name}"
+
+
+class ConstructionQueueItem(models.Model):
+    id = models.AutoField(primary_key=True)
+    queue = models.ForeignKey(
+        ConstructionQueue,
+        on_delete=models.CASCADE,
+        related_name="items",
     )
     building_type = models.CharField(max_length=100)
     target_level = models.IntegerField()
@@ -254,7 +278,7 @@ class ConstructionQueueItem(models.Model):
         ordering = ["queued_at", "id"]
 
     def __str__(self):
-        return f"{self.building_type} -> lvl {self.target_level} in {self.village.name}"
+        return f"{self.building_type} -> lvl {self.target_level} in {self.queue.village.name}"
 
 
 class BaseBuildingManager(models.Manager):
@@ -303,7 +327,7 @@ class BaseBuilding(models.Model):
 
     def get_queued_level(self) -> int:
         """Level this building will be at once all of its already-queued upgrades complete."""
-        already_queued = self.village.construction_queue.filter(building_type=self.building_type).count()
+        already_queued = self.village.queue.items.filter(building_type=self.building_type).count()
         return self.current_level + already_queued
 
     def get_upgrade_cost(self, target_level: int | None = None) -> dict[str, int]:
@@ -318,15 +342,15 @@ class BaseBuilding(models.Model):
         }
 
     def get_build_time(self, at_level: int | None = None) -> timedelta:
-        """Build duration for upgrading from `at_level` (defaults to current_level), scaled by world speed."""
+        """Build duration for upgrading from `at_level` (defaults to current_level), scaled by world speed and HQ level."""
         params = self.get_parameters()
         speed = self.village.world.speed_multiplier or 1
         level = self.current_level if at_level is None else at_level
-        # TODO : consider level of headquarters
         headquarters_lvl = self.village.get_building_by_type('headquarters').current_level
-        # very basic calculation for now
+        # Each HQ level beyond 1 gives a 5% build-time reduction 
+        hq_bonus = 1 + 0.05 * (headquarters_lvl - 1)
         raw = params.base_build_time * (params.build_time_factor ** level)
-        return raw / (speed * headquarters_lvl)
+        return raw / (speed * hq_bonus)
 
     def can_upgrade(self) -> tuple[bool, str]:
         """Check whether this building can be upgraded.
@@ -348,7 +372,7 @@ class BaseBuilding(models.Model):
         if effective_level >= params.max_level:
             return False, "max_level"
 
-        if village.construction_queue.count() >= MAX_CONSTRUCTION_QUEUE_SIZE:
+        if village.queue.items.count() >= MAX_CONSTRUCTION_QUEUE_SIZE:
             return False, "queue_full"
 
         cost = self.get_upgrade_cost(effective_level + 1)
@@ -392,7 +416,7 @@ class BaseBuilding(models.Model):
         )
 
         ConstructionQueueItem.objects.create(
-            village=self.village,
+            queue=self.village.queue,
             building_type=self.building_type,
             target_level=target_level,
         )
@@ -402,25 +426,34 @@ class BaseBuilding(models.Model):
     def start_queued_upgrade(self, queue_item: "ConstructionQueueItem") -> None:
         """Actually start ticking down a queued upgrade and schedule its Celery completion.
 
-        Called once the item reaches the head of the construction queue.
+        Called once the item reaches the head of the construction queue. Uses
+        filter().update() rather than queue_item.save() so a concurrent cancel
+        (or a nested/eager task run deleting the item) degrades to a no-op
+        instead of crashing with "Save with update_fields did not affect any rows".
         """
         from oensiee.village.tasks import complete_building_upgrade  # lazy to avoid circular import
 
         finish_time = timezone.now() + self.get_build_time()
 
+        logger.info("start_queue_upgrade", queue_item)
+
         self.is_upgrading = True
         self.upgrade_finished_time = finish_time
         self.save(update_fields=["is_upgrading", "upgrade_finished_time"])
 
-        queue_item.finish_time = finish_time
-        queue_item.save(update_fields=["finish_time"])
+        updated = ConstructionQueueItem.objects.filter(id=queue_item.id).update(finish_time=finish_time)
+        if not updated:
+            # Item was cancelled/removed concurrently — undo the building state and stop.
+            self.is_upgrading = False
+            self.upgrade_finished_time = None
+            self.save(update_fields=["is_upgrading", "upgrade_finished_time"])
+            return
 
         result = complete_building_upgrade.apply_async(
             args=[self.__class__.__name__, self.id, queue_item.id],
             eta=finish_time,
         )
-        queue_item.celery_task_id = result.id
-        queue_item.save(update_fields=["celery_task_id"])
+        ConstructionQueueItem.objects.filter(id=queue_item.id).update(celery_task_id=result.id)
 
     def build_table_row(self, farm_capacity: int = 0, current_population: int = 0) -> dict:
         """Build a row for the buildings table.
@@ -451,7 +484,7 @@ class BaseBuilding(models.Model):
         clay_ok = village.clay >= cost["clay"]
         iron_ok = village.iron >= cost["iron"]
         pop_ok = (current_population + cost["pop"]) <= farm_capacity
-        queue_ok = village.construction_queue.count() < MAX_CONSTRUCTION_QUEUE_SIZE
+        queue_ok = village.queue.items.count() < MAX_CONSTRUCTION_QUEUE_SIZE
 
         can = wood_ok and clay_ok and iron_ok and pop_ok and queue_ok
 

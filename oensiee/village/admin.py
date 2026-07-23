@@ -29,6 +29,9 @@ def pick_available_fields(model, candidates):
 class BaseBuildingInline(admin.TabularInline):
     extra = 0
     show_change_link = True
+    # building_type is editable=False on the model; it must be read-only here too,
+    # otherwise Django's ModelForm factory raises FieldError when building the inline form.
+    readonly_fields = ("building_type",)
 
     # common sensible candidate fields for building inlines
     _candidates = (
@@ -94,7 +97,7 @@ class VillageAdmin(admin.ModelAdmin):
 class ConstructionQueueItemAdmin(admin.ModelAdmin):
     list_display = pick_available_fields(
         ConstructionQueueItem,
-        ("id", "village", "building_type", "target_level", "queued_at", "finish_time"),
+        ("id", "queue", "building_type", "target_level", "queued_at", "finish_time"),
     )
-    list_filter = list(pick_available_fields(ConstructionQueueItem, ("village",)))
+    list_filter = list(pick_available_fields(ConstructionQueueItem, ("queue",)))
     ordering = ("queued_at", "id")

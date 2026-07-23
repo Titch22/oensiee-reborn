@@ -72,7 +72,7 @@ class VillageDetailView(TemplateView, VillageMixin):
         context["production_rates"] = village.get_production_rates()
         context["columns"] = village.build_table_columns()
 
-        queue_items = list(village.construction_queue.all())
+        queue_items = list(village.queue.items.all())
 
         context["rows"] = [
             b.build_table_row(
