@@ -31,12 +31,40 @@ class VillageMixin(LoginRequiredMixin, ContextMixin):
         )
         context["village"] = village
 
-        farm = village.get_building_by_type("farm")
-        warehouse = village.get_building_by_type("warehouse")
+        buildings = village.get_buildings()
+        buildings_by_type = {b.building_type: b for b in buildings.values()}
+        farm = buildings_by_type.get("farm")
+        warehouse = buildings_by_type.get("warehouse")
         context["farm_capacity"] = farm.get_capacity() if farm else 0
         context["warehouse_capacity"] = warehouse.get_capacity() if warehouse else 1000
         context["current_population"] = village.get_population()
         context["production_rates"] = village.get_production_rates()
+
+        queue_items = list(village.queue.items.all())
+        construction_queue = []
+        for position, item in enumerate(queue_items, start=1):
+            building = buildings_by_type.get(item.building_type)
+            entry = {
+                "queue_item_id": item.id,
+                "name": str(BUILDING_NAMES.get(item.building_type, item.building_type)),
+                "current_level": item.target_level - 1,
+                "next_level": item.target_level,
+                "position": position,
+                "is_active": item.finish_time is not None,
+                "finish_time_iso": None,
+                "total_seconds": None,
+            }
+            if building:
+                # target_level - 1 is the level this item starts building from —
+                # correct both for the active item and for later chained items.
+                entry["total_seconds"] = int(building.get_build_time(item.target_level - 1).total_seconds())
+            if item.finish_time:
+                entry["finish_time_iso"] = item.finish_time.isoformat()
+            construction_queue.append(entry)
+
+        context["construction_queue"] = construction_queue
+        context["queue_size"] = len(construction_queue)
+        context["max_queue_size"] = MAX_CONSTRUCTION_QUEUE_SIZE
         return context
 
 
@@ -69,45 +97,16 @@ class VillageDetailView(TemplateView, VillageMixin):
         village_form = VillageNameForm(instance=village)
         context["village_form"] = village_form
         buildings = village.get_buildings()
-        buildings_by_type = {b.building_type: b for b in buildings.values()}
-        farm_capacity = context["farm_capacity"]
-        current_population = context["current_population"]
         context["columns"] = village.build_table_columns()
-
-        queue_items = list(village.queue.items.all())
 
         context["rows"] = [
             b.build_table_row(
-                farm_capacity=farm_capacity,
-                current_population=current_population,
+                farm_capacity=context["farm_capacity"],
+                current_population=context["current_population"],
             )
             for b in buildings.values()
         ]
 
-        construction_queue = []
-        for position, item in enumerate(queue_items, start=1):
-            building = buildings_by_type.get(item.building_type)
-            entry = {
-                "queue_item_id": item.id,
-                "name": str(BUILDING_NAMES.get(item.building_type, item.building_type)),
-                "current_level": item.target_level - 1,
-                "next_level": item.target_level,
-                "position": position,
-                "is_active": item.finish_time is not None,
-                "finish_time_iso": None,
-                "total_seconds": None,
-            }
-            if building:
-                # target_level - 1 is the level this item starts building from —
-                # correct both for the active item and for later chained items.
-                entry["total_seconds"] = int(building.get_build_time(item.target_level - 1).total_seconds())
-            if item.finish_time:
-                entry["finish_time_iso"] = item.finish_time.isoformat()
-            construction_queue.append(entry)
-
-        context["construction_queue"] = construction_queue
-        context["queue_size"] = len(construction_queue)
-        context["max_queue_size"] = MAX_CONSTRUCTION_QUEUE_SIZE
         return context
 
 
