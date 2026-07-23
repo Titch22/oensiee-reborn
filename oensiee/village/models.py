@@ -9,7 +9,8 @@ from django.utils.translation import gettext_lazy as _
 from oensiee.village.helpers import format_timedelta
 from oensiee.village.helpers import get_display_link
 from oensiee.village.helpers import get_display_text
-from oensiee.world.models import ParametersBuilding
+from oensiee.world.fixtures.buildings import BUILDING_PARAMETERS
+from oensiee.world.fixtures.buildings import BuildingParameters
 
 BUILDING_NAMES = {
     "headquarters": _("Headquarters"),
@@ -193,10 +194,8 @@ class BaseBuilding(models.Model):
         # Will be implemented in child classes, if needed
         pass
 
-    def get_parameters(self) -> ParametersBuilding:
-        return self.village.world.building_parameters.get(
-            building_type=self.building_type,
-        )
+    def get_parameters(self) -> BuildingParameters:
+        return BUILDING_PARAMETERS[self.building_type]
 
     def get_upgrade_cost(self) -> dict[str, int]:
         params = self.get_parameters()
@@ -212,8 +211,11 @@ class BaseBuilding(models.Model):
         """Build duration for upgrading to next level, scaled by world speed."""
         params = self.get_parameters()
         speed = self.village.world.speed_multiplier or 1
+        # TODO : consider level of headquarters
+        headquarters_lvl = self.village.get_building_by_type('headquarters').current_level
+        # very basic calculation for now
         raw = params.base_build_time * (params.build_time_factor ** self.current_level)
-        return raw / speed
+        return raw / (speed * headquarters_lvl)
 
     def can_upgrade(self) -> tuple[bool, str]:
         """Check whether this building can be upgraded.
@@ -379,7 +381,7 @@ class BaseProductionBuilding:
             0,
         )
 
-        production_amount_per_hour = int(
+        production_amount_per_hour = self.village.world.speed_multiplier * int(
             base_production + production_factor ** (self.current_level),
         )
 

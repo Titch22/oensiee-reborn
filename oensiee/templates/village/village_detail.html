@@ -40,6 +40,28 @@
     </div>
   </div>
 
+  {% if upgrading_buildings %}
+    <div class="construction-queue">
+      <h2>{% translate "Under Construction" %}</h2>
+      <div class="construction-list">
+        {% for item in upgrading_buildings %}
+          <div class="construction-item">
+            <div class="construction-info">
+              <span class="construction-name">{{ item.name }}</span>
+              <span class="construction-levels">{% translate "Level" %} {{ item.current_level }} → {{ item.next_level }}</span>
+            </div>
+            <div class="construction-progress-wrapper">
+              <div class="construction-progress-fill"></div>
+            </div>
+            <span class="construction-timer"
+                  data-finish="{{ item.finish_time_iso }}"
+                  data-total="{{ item.total_seconds }}">—</span>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+
   <div class="buildings-section">
     <h2>{% translate "Buildings" %}</h2>
     {% include "components/table.html" with table_class="table buildings-table" %}
@@ -54,3 +76,37 @@
     </form>
   </div>
 {% endblock content %}
+
+{% block inline_javascript %}
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      function formatRemaining(secs) {
+        const h = Math.floor(secs / 3600);
+        const m = Math.floor((secs % 3600) / 60);
+        const s = Math.floor(secs % 60);
+        if (h > 0) return `${h}h ${m}m ${String(s).padStart(2, '0')}s`;
+        if (m > 0) return `${m}m ${String(s).padStart(2, '0')}s`;
+        return `${s}s`;
+      }
+
+      function tick() {
+        const now = Date.now();
+        document.querySelectorAll('.construction-item').forEach(item => {
+          const timerEl = item.querySelector('.construction-timer');
+          const fillEl = item.querySelector('.construction-progress-fill');
+          const finish = new Date(timerEl.dataset.finish).getTime();
+          const total = parseInt(timerEl.dataset.total, 10) * 1000;
+          const remaining = Math.max(0, finish - now);
+          timerEl.textContent = remaining > 0 ? formatRemaining(remaining / 1000) : '{% translate "Done!" %}';
+          if (fillEl && total > 0) {
+            const pct = Math.min(100, ((total - remaining) / total) * 100);
+            fillEl.style.width = pct + '%';
+          }
+        });
+      }
+
+      tick();
+      setInterval(tick, 1000);
+    });
+  </script>
+{% endblock inline_javascript %}

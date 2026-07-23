@@ -12,6 +12,7 @@ from django.views.generic import TemplateView
 from django.views.generic.base import ContextMixin
 
 from .forms import VillageNameForm
+from .models import BUILDING_NAMES
 from .models import Village
 
 
@@ -70,6 +71,17 @@ class VillageDetailView(TemplateView, VillageMixin):
         context["rows"] = [
             b.build_table_row(farm_capacity=farm_capacity, current_population=current_population)
             for b in buildings.values()
+        ]
+        context["upgrading_buildings"] = [
+            {
+                "name": str(BUILDING_NAMES.get(b.building_type, b.building_type)),
+                "current_level": b.current_level,
+                "next_level": b.current_level + 1,
+                "finish_time_iso": b.upgrade_finished_time.isoformat(),
+                "total_seconds": int(b.get_build_time().total_seconds()),
+            }
+            for b in buildings.values()
+            if b.is_upgrading and b.upgrade_finished_time
         ]
         return context
 
