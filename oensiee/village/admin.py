@@ -29,6 +29,9 @@ def pick_available_fields(model, candidates):
 class BaseBuildingInline(admin.TabularInline):
     extra = 0
     show_change_link = True
+    # building_type is editable=False on the model; it must be read-only here too,
+    # otherwise Django's ModelForm factory raises FieldError when building the inline form.
+    readonly_fields = ("building_type",)
 
     # common sensible candidate fields for building inlines
     _candidates = (
