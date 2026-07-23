@@ -83,9 +83,9 @@ class Village(models.Model):
     x = models.IntegerField(blank=True)
     y = models.IntegerField(blank=True)
     # Resources
-    wood = models.FloatField(default=10, verbose_name=_("wood"))
-    iron = models.FloatField(default=10, verbose_name=_("iron"))
-    clay = models.FloatField(default=10, verbose_name=_("clay"))
+    wood = models.FloatField(default=1000, verbose_name=_("wood"))
+    iron = models.FloatField(default=1000, verbose_name=_("iron"))
+    clay = models.FloatField(default=1000, verbose_name=_("clay"))
 
     owner = models.ForeignKey(
         "users.User",
