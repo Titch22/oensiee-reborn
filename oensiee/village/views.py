@@ -69,6 +69,7 @@ class VillageDetailView(TemplateView, VillageMixin):
         context["warehouse_capacity"] = warehouse.get_capacity() if warehouse else 1000
         context["farm_capacity"] = farm_capacity
         context["current_population"] = current_population
+        context["production_rates"] = village.get_production_rates()
         context["columns"] = village.build_table_columns()
 
         queue_items = list(village.construction_queue.all())

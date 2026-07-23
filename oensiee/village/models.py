@@ -143,6 +143,20 @@ class Village(models.Model):
                 total += int(params.pop * (params.pop_factor ** (building.current_level - 1)))
         return total
 
+    def get_production_rates(self) -> dict[str, int]:
+        """Hourly production rate for wood/clay/iron, from their respective buildings."""
+        resource_field_by_building_type = {
+            "timber_camp": "wood",
+            "clay_pit": "clay",
+            "iron_mine": "iron",
+        }
+        rates = dict.fromkeys(resource_field_by_building_type.values(), 0)
+        for building in self.get_buildings().values():
+            field = resource_field_by_building_type.get(building.building_type)
+            if field:
+                rates[field] = building.get_hourly_production()
+        return rates
+
     def build_table_columns(self):
         return [
             {"label": _("Building"), "key": "building_type"},
@@ -443,7 +457,7 @@ class Headquarters(BaseBuilding):
 
 
 class BaseProductionBuilding:
-    def tick(self):
+    def get_hourly_production(self) -> int:
         params = self.get_parameters()
         base_production = getattr(params, "building_specific", {}).get(
             "base_production",
@@ -455,9 +469,12 @@ class BaseProductionBuilding:
             0,
         )
 
-        production_amount_per_hour = self.village.world.speed_multiplier * int(
-            base_production + production_factor ** (self.current_level),
+        return self.village.world.speed_multiplier * int(
+            base_production * (production_factor ** self.current_level),
         )
+
+    def tick(self):
+        production_amount_per_hour = self.get_hourly_production()
 
         # Could be a global env variable
         ticks_per_hour = 60

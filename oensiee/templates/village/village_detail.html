@@ -13,6 +13,7 @@
     <div class="resource-item resource-bar-wood">
       <div class="resource-label"><span class="resource-icon">🪵</span>{% translate "Wood" %}</div>
       <div class="resource-value">{{ village.wood|floatformat:0 }} / {{ warehouse_capacity }}</div>
+      <div class="resource-rate">+{{ production_rates.wood|floatformat:0 }}/{% translate "h" %}</div>
       <div class="progress" style="height:5px;">
         <div class="progress-bar" role="progressbar" style="width:{{ village.wood|percentage:warehouse_capacity }}%"></div>
       </div>
@@ -20,6 +21,7 @@
     <div class="resource-item resource-bar-clay">
       <div class="resource-label"><span class="resource-icon">🏺</span>{% translate "Clay" %}</div>
       <div class="resource-value">{{ village.clay|floatformat:0 }} / {{ warehouse_capacity }}</div>
+      <div class="resource-rate">+{{ production_rates.clay|floatformat:0 }}/{% translate "h" %}</div>
       <div class="progress" style="height:5px;">
         <div class="progress-bar" role="progressbar" style="width:{{ village.clay|percentage:warehouse_capacity }}%"></div>
       </div>
@@ -27,6 +29,7 @@
     <div class="resource-item resource-bar-iron">
       <div class="resource-label"><span class="resource-icon">⚙</span>{% translate "Iron" %}</div>
       <div class="resource-value">{{ village.iron|floatformat:0 }} / {{ warehouse_capacity }}</div>
+      <div class="resource-rate">+{{ production_rates.iron|floatformat:0 }}/{% translate "h" %}</div>
       <div class="progress" style="height:5px;">
         <div class="progress-bar" role="progressbar" style="width:{{ village.iron|percentage:warehouse_capacity }}%"></div>
       </div>
@@ -42,10 +45,11 @@
 
   {% if construction_queue %}
     <div class="construction-queue">
-      <h2>{% translate "Construction Queue" %} ({{ queue_size }}/{{ max_queue_size }})</h2>
+      <h2>{% translate "Construction Queue" %} <span>({{ queue_size }}/{{ max_queue_size }})</span></h2>
       <div class="construction-list">
         {% for item in construction_queue %}
-          <div class="construction-item{% if not item.is_active %} construction-item-pending{% endif %}">
+          <div class="construction-item{% if item.is_active %} construction-item-active{% else %} construction-item-pending{% endif %}">
+            <span class="construction-position">{{ item.position }}</span>
             <div class="construction-info">
               <span class="construction-name">{{ item.name }}</span>
               <span class="construction-levels">{% translate "Level" %} {{ item.current_level }} → {{ item.next_level }}</span>
@@ -58,7 +62,7 @@
                     data-finish="{{ item.finish_time_iso }}"
                     data-total="{{ item.total_seconds }}">—</span>
             {% else %}
-              <span class="construction-timer construction-timer-pending">{% translate "Queued" %} (#{{ item.position }})</span>
+              <span class="construction-timer-pending">{% translate "Waiting…" %}</span>
             {% endif %}
           </div>
         {% endfor %}
@@ -93,6 +97,8 @@
         return `${s}s`;
       }
 
+      let refreshScheduled = false;
+
       function tick() {
         const now = Date.now();
         document.querySelectorAll('.construction-item').forEach(item => {
@@ -101,8 +107,21 @@
           const fillEl = item.querySelector('.construction-progress-fill');
           const finish = new Date(timerEl.dataset.finish).getTime();
           const total = parseInt(timerEl.dataset.total, 10) * 1000;
-          const remaining = Math.max(0, finish - now);
-          timerEl.textContent = remaining > 0 ? formatRemaining(remaining / 1000) : '{% translate "Done!" %}';
+          const remaining = finish - now;
+
+          if (remaining <= 0) {
+            timerEl.textContent = '{% translate "Done!" %}';
+            if (fillEl) fillEl.style.width = '100%';
+            if (!refreshScheduled) {
+              refreshScheduled = true;
+              // Small grace period so the server has time to finish processing
+              // the completed upgrade (and start the next queued one) before reload.
+              setTimeout(() => window.location.reload(), 1500);
+            }
+            return;
+          }
+
+          timerEl.textContent = formatRemaining(remaining / 1000);
           if (fillEl && total > 0) {
             const pct = Math.min(100, ((total - remaining) / total) * 100);
             fillEl.style.width = pct + '%';
