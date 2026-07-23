@@ -10,6 +10,7 @@ def _get_building_class(class_name: str):
     global _BUILDING_CLASS_MAP
     if _BUILDING_CLASS_MAP is None:
         from oensiee.village.models import (
+            Barracks,
             ClayPit,
             Farm,
             Headquarters,
@@ -24,6 +25,7 @@ def _get_building_class(class_name: str):
             "IronMine": IronMine,
             "Farm": Farm,
             "Warehouse": Warehouse,
+            "Barracks": Barracks,
         }
     return _BUILDING_CLASS_MAP.get(class_name)
 

@@ -64,6 +64,7 @@ class VillageManager(models.Manager):
             IronMine,
             Farm,
             Warehouse,
+            Barracks,
         ]
         for building in existing_buildings:
             building.objects.create(village=created_village)
@@ -123,6 +124,7 @@ class Village(models.Model):
             IronMine,
             Farm,
             Warehouse,
+            Barracks,
         ]
         for building_type in building_types:
             building = building_type.objects.get(village=self)
@@ -513,7 +515,17 @@ class BaseBuilding(models.Model):
         pop_ok = (current_population + cost["pop"]) <= farm_capacity
         queue_ok = village.queue.items.count() < MAX_CONSTRUCTION_QUEUE_SIZE
 
-        can = wood_ok and clay_ok and iron_ok and pop_ok and queue_ok
+        # Building requirements (e.g. HQ must be level 3 before Barracks) — same check as
+        # can_upgrade(), so the button doesn't look clickable when the server would reject it.
+        unmet_requirements = []
+        for req in params.requirements:
+            req_building = village.get_building_by_type(req["building"])
+            if not req_building or req_building.current_level < req["level"]:
+                req_name = BUILDING_NAMES.get(req["building"], req["building"])
+                unmet_requirements.append(f"{req_name} {_('level')} {req['level']}")
+        requirements_ok = not unmet_requirements
+
+        can = wood_ok and clay_ok and iron_ok and pop_ok and queue_ok and requirements_ok
 
         if can:
             upgrade_cell = {
@@ -535,6 +547,7 @@ class BaseBuilding(models.Model):
                 missing.append(str(_("population")))
             if not queue_ok:
                 missing.append(str(_("free queue slot")))
+            missing.extend(str(req) for req in unmet_requirements)
             upgrade_cell = {
                 "label": str(_("Upgrade")),
                 "disabled": True,
@@ -705,3 +718,21 @@ class Warehouse(BaseBuilding):
                 ],
             },
         ]
+
+
+class BaseRecruitmentBuilding:
+    """Shared base for recruitment buildings (Barracks, Stable, Workshop).
+
+    Currently just a marker/extension point — there's no Unit/Troop model or
+    recruitment queue yet to compute training speed, unit costs, etc. against.
+    Add shared recruitment utilities here once that system exists, the same way
+    BaseProductionBuilding centralizes production math for TimberCamp/ClayPit/IronMine.
+    """
+
+
+class Barracks(BaseRecruitmentBuilding, BaseBuilding):
+    building_type = models.CharField(
+        max_length=100,
+        default="barracks",
+        editable=False,
+    )
