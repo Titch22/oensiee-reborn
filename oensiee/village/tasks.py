@@ -208,26 +208,37 @@ def resolve_troop_movement(self, movement_id: int) -> None:
 
     elif movement.movement_type == "attack":
         defender_village = movement.destination_village
+        own_troops = list(defender_village.troops.filter(count__gt=0))
+        stationed_troops = list(defender_village.foreign_troops_stationed.filter(count__gt=0))
         defender_army: dict[str, int] = {}
-        for troop in defender_village.troops.filter(count__gt=0):
+        for troop in own_troops:
             defender_army[troop.unit_type] = defender_army.get(troop.unit_type, 0) + troop.count
-        for stationed in defender_village.foreign_troops_stationed.filter(count__gt=0):
+        for stationed in stationed_troops:
             defender_army[stationed.unit_type] = defender_army.get(stationed.unit_type, 0) + stationed.count
 
-        # NOTE: resolve_combat() is a stub that returns both armies unchanged, so there are
-        # no losses to apply to the defender's stock (own or stationed) yet. Once real
-        # combat math exists, this is where defender losses need to be written back —
-        # deliberately not attempted now since there's no rule yet for allocating losses
-        # across the village's own troops vs. multiple StationedTroop sources.
         remaining_attacker, remaining_defender = resolve_combat(quantities, defender_army)
+
+        # Apply the defender's losses: resolve_combat() only returns an aggregate remaining
+        # count per unit type, so the same survive ratio for that type is applied to every
+        # source contributing to it — the village's own Troop stock and each StationedTroop
+        # reinforcement — which is exact since one ratio applies uniformly per unit type.
+        for troop in own_troops:
+            ratio = remaining_defender.get(troop.unit_type, 0) / defender_army[troop.unit_type]
+            new_count = int(troop.count * ratio)
+            if new_count != troop.count:
+                Troop.objects.filter(id=troop.id).update(count=new_count)
+        for stationed in stationed_troops:
+            ratio = remaining_defender.get(stationed.unit_type, 0) / defender_army[stationed.unit_type]
+            new_count = int(stationed.count * ratio)
+            if new_count != stationed.count:
+                StationedTroop.objects.filter(id=stationed.id).update(count=new_count)
 
         surviving = {unit_type: count for unit_type, count in remaining_attacker.items() if count > 0}
 
-        # A "win" (for looting purposes only) means the village had no defenders at all —
-        # a real, computable condition, since resolve_combat() can't yet determine an actual
-        # defeat. Loot is carried home by whoever survives, so it also requires troops left
-        # to carry it.
-        won = not defender_army
+        # A real win: the defense was fully wiped out by combat — covers both "no
+        # defenders to begin with" and "defense existed but lost outright". Loot is carried
+        # home by whoever survives, so it also requires troops left to carry it.
+        won = sum(remaining_defender.values()) == 0
         wood_looted = clay_looted = iron_looted = 0.0
         if won and surviving:
             capacity = _army_haul_capacity(surviving)

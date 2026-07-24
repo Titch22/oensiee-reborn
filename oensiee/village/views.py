@@ -217,11 +217,15 @@ class VillageMixin(LoginRequiredMixin, ContextMixin):
             .prefetch_related("units")
         ]
         context["stationed_elsewhere"] = _group_stationed_troops(
-            village.troops_stationed_elsewhere.select_related("stationed_at_village").order_by("unit_type"),
+            village.troops_stationed_elsewhere.filter(count__gt=0)
+            .select_related("stationed_at_village")
+            .order_by("unit_type"),
             "stationed_at_village",
         )
         context["foreign_troops_here"] = _group_stationed_troops(
-            village.foreign_troops_stationed.select_related("origin_village").order_by("unit_type"),
+            village.foreign_troops_stationed.filter(count__gt=0)
+            .select_related("origin_village")
+            .order_by("unit_type"),
             "origin_village",
         )
         return context
