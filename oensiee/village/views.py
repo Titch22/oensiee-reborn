@@ -46,13 +46,13 @@ def _movement_entry(movement, reveal_details: bool = True) -> dict[str, Any]:
     entry = {
         "id": movement.id,
         "arrival_time_iso": movement.arrival_time.isoformat(),
+        "origin_name": movement.origin_village.name,
         "total_seconds": total_seconds,
     }
     if reveal_details:
         entry.update(
             {
                 "movement_type": movement.movement_type,
-                "origin_name": movement.origin_village.name,
                 "destination_name": movement.destination_village.name,
                 "units": [
                     {
@@ -229,8 +229,18 @@ class VillageMixin(LoginRequiredMixin, ContextMixin):
             .prefetch_related("units")
         ]
         context["incoming_movements"] = [
-            _movement_entry(movement, reveal_details=False)
+            _movement_entry(
+                movement,
+                # Our own troops coming home (a "return" leg) or support travelling
+                # between two of our own villages — we already know what's in it. Anything
+                # else (an enemy or ally's attack/support) stays hidden until it lands.
+                reveal_details=(
+                    movement.movement_type == "return" or movement.origin_village.owner_id == village.owner_id
+                ),
+            )
             for movement in village.incoming_movements.filter(resolved=False)
+            .select_related("origin_village")
+            .prefetch_related("units")
         ]
         context["stationed_elsewhere"] = _group_stationed_troops(
             village.troops_stationed_elsewhere.filter(count__gt=0)

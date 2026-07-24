@@ -54,7 +54,20 @@
         {% for movement in incoming_movements %}
           <div class="construction-item construction-item-active">
             <div class="construction-info">
-              <span class="construction-name">{% translate "Troops approaching" %}</span>
+              <span class="construction-name">
+                {% translate "From" %} {{ movement.origin_name }}
+                {% if movement.movement_type %}
+                  <span class="training-building-name">({{ movement.movement_type }})</span>
+                {% endif %}
+              </span>
+              {% if movement.units %}
+                <span class="construction-levels">
+                  {% for unit in movement.units %}
+                    {% if unit.image %}<img class="unit-icon" src="{{ unit.image }}" alt="">{% endif %}
+                    {{ unit.quantity }}&times;{{ unit.name }}{% if not forloop.last %}, {% endif %}
+                  {% endfor %}
+                </span>
+              {% endif %}
             </div>
             <div class="construction-progress-wrapper">
               <div class="construction-progress-fill"></div>
