@@ -182,6 +182,10 @@ class Village(models.Model):
         resources are already reserved immediately when something is queued (do_upgrade()/
         do_recruit() deduct wood/clay/iron upfront) — population needs to be reserved the same
         way, otherwise a player could queue more upgrades/troops than Farm capacity allows.
+
+        Troops always count against the population of the village they were trained in, even
+        while away attacking/supporting elsewhere or stationed in another village — they
+        haven't been "spent", they're still this village's soldiers, just not physically home.
         """
         total = 0
         for building in self.get_buildings().values():
@@ -197,6 +201,21 @@ class Village(models.Model):
             for item in queue.items.all():
                 remaining = item.quantity - item.completed
                 planned_unit_counts[item.unit_type] = planned_unit_counts.get(item.unit_type, 0) + remaining
+
+        # Away attacking/supporting (still counts against this village, not wherever it's
+        # headed) — "return" movements are excluded here since their origin_village is
+        # wherever the troops are travelling *from* (the battlefield, or the village they
+        # were stationed in), not their home; those are picked up below instead.
+        for movement in self.outgoing_movements.filter(resolved=False).exclude(movement_type="return").prefetch_related("units"):
+            for unit in movement.units.all():
+                planned_unit_counts[unit.unit_type] = planned_unit_counts.get(unit.unit_type, 0) + unit.quantity
+        # Returning home from an attack or a recalled support — destination_village is home.
+        for movement in self.incoming_movements.filter(resolved=False, movement_type="return").prefetch_related("units"):
+            for unit in movement.units.all():
+                planned_unit_counts[unit.unit_type] = planned_unit_counts.get(unit.unit_type, 0) + unit.quantity
+        # Stationed elsewhere as support — still this village's troops.
+        for stationed in self.troops_stationed_elsewhere.filter(count__gt=0):
+            planned_unit_counts[stationed.unit_type] = planned_unit_counts.get(stationed.unit_type, 0) + stationed.count
 
         for unit_type, count in planned_unit_counts.items():
             unit = UNIT_PARAMETERS.get(unit_type)
