@@ -37,25 +37,35 @@ def _unit_image_url(unit_type: str) -> str | None:
     return static(path) if path else None
 
 
-def _movement_entry(movement) -> dict[str, Any]:
+def _movement_entry(movement, reveal_details: bool = True) -> dict[str, Any]:
+    """Format a movement for display. `reveal_details=False` (incoming movements at the
+    destination village) deliberately omits everything but the arrival countdown — the
+    defender shouldn't know what's coming, where from, or whether it's an attack or
+    support, until it actually lands."""
     total_seconds = int((movement.arrival_time - movement.departed_at).total_seconds())
-    return {
+    entry = {
         "id": movement.id,
-        "movement_type": movement.movement_type,
-        "origin_name": movement.origin_village.name,
-        "destination_name": movement.destination_village.name,
-        "units": [
-            {
-                "unit_type": unit.unit_type,
-                "name": str(UNIT_NAMES.get(unit.unit_type, unit.unit_type)),
-                "image": _unit_image_url(unit.unit_type),
-                "quantity": unit.quantity,
-            }
-            for unit in movement.units.all()
-        ],
         "arrival_time_iso": movement.arrival_time.isoformat(),
         "total_seconds": total_seconds,
     }
+    if reveal_details:
+        entry.update(
+            {
+                "movement_type": movement.movement_type,
+                "origin_name": movement.origin_village.name,
+                "destination_name": movement.destination_village.name,
+                "units": [
+                    {
+                        "unit_type": unit.unit_type,
+                        "name": str(UNIT_NAMES.get(unit.unit_type, unit.unit_type)),
+                        "image": _unit_image_url(unit.unit_type),
+                        "quantity": unit.quantity,
+                    }
+                    for unit in movement.units.all()
+                ],
+            },
+        )
+    return entry
 
 
 def _group_stationed_troops(queryset, other_village_field: str) -> list[dict[str, Any]]:
@@ -211,10 +221,8 @@ class VillageMixin(LoginRequiredMixin, ContextMixin):
             .prefetch_related("units")
         ]
         context["incoming_movements"] = [
-            _movement_entry(movement)
+            _movement_entry(movement, reveal_details=False)
             for movement in village.incoming_movements.filter(resolved=False)
-            .select_related("origin_village")
-            .prefetch_related("units")
         ]
         context["stationed_elsewhere"] = _group_stationed_troops(
             village.troops_stationed_elsewhere.filter(count__gt=0)
