@@ -9,4 +9,5 @@ catapult = {
     "defense_archer": 100,
     "speed": 30,
     "haul": 0,
+    "base_recruit_time": "50m",
 }

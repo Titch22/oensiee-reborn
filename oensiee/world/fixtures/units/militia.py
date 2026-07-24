@@ -9,4 +9,5 @@ militia = {
     "defense_archer": 25,
     "speed": 0.02,
     "haul": 0,
+    "base_recruit_time": "1s",
 }

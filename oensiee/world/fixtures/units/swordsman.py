@@ -9,4 +9,5 @@ swordsman = {
     "defense_archer": 40,
     "speed": 22,
     "haul": 15,
+    "base_recruit_time": "26m",
 }

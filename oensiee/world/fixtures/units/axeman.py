@@ -9,4 +9,5 @@ axeman = {
     "defense_archer": 10,
     "speed": 18,
     "haul": 10,
+    "base_recruit_time": "24m",
 }

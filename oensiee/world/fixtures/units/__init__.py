@@ -1,4 +1,7 @@
 from dataclasses import dataclass
+from datetime import timedelta
+
+from oensiee.world.fixtures.time_utils import parse_duration
 
 from .archer import archer
 from .axeman import axeman
@@ -30,6 +33,7 @@ class UnitParameters:
     defense_archer: int
     speed: float
     haul: int
+    base_recruit_time: timedelta
 
 
 # Barracks: spear_fighter, swordsman, axeman, archer
@@ -67,6 +71,7 @@ def _make_params(slug: str, u: dict) -> UnitParameters:
         defense_archer=u["defense_archer"],
         speed=u["speed"],
         haul=u["haul"],
+        base_recruit_time=parse_duration(u["base_recruit_time"]),
     )
 
 

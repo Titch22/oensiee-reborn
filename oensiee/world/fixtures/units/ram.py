@@ -9,4 +9,5 @@ ram = {
     "defense_archer": 20,
     "speed": 30,
     "haul": 0,
+    "base_recruit_time": "35m",
 }

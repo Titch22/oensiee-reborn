@@ -9,4 +9,5 @@ archer = {
     "defense_archer": 5,
     "speed": 18,
     "haul": 10,
+    "base_recruit_time": "26m",
 }
