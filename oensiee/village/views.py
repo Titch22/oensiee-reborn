@@ -28,8 +28,8 @@ from .models import BaseRecruitmentBuilding
 from .models import CombatReport
 from .models import StationedTroop
 from .models import Village
-from .models import _army_haul_capacity
-from .models import _create_movement
+from .utils import _army_haul_capacity
+from .utils import _create_movement
 
 
 def _unit_image_url(unit_type: str) -> str | None:

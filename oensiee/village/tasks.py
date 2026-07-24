@@ -138,14 +138,14 @@ def resolve_troop_movement(self, movement_id: int) -> None:
     is_upgrading=True->False guard: a re-delivered task finds resolved already True and
     no-ops.
     """
-    from oensiee.village.combat import resolve_combat
     from oensiee.village.models import CombatReport
     from oensiee.village.models import StationedTroop
     from oensiee.village.models import Troop
     from oensiee.village.models import TroopMovement
     from oensiee.village.models import Village
-    from oensiee.village.models import _army_haul_capacity  # lazy to avoid circular import
-    from oensiee.village.models import _create_movement  # lazy to avoid circular import
+    from oensiee.village.utils import _army_haul_capacity  # lazy to avoid circular import
+    from oensiee.village.utils import _create_movement  # lazy to avoid circular import
+    from oensiee.village.utils import resolve_combat  # lazy to avoid circular import
 
     updated = TroopMovement.objects.filter(id=movement_id, resolved=False).update(resolved=True)
     if not updated:
