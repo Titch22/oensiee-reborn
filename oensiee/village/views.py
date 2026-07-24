@@ -6,6 +6,7 @@ from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.shortcuts import redirect
+from django.templatetags.static import static
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.generic import ListView
@@ -18,10 +19,16 @@ from .models import BUILDING_NAMES
 from .models import MAX_CONSTRUCTION_QUEUE_SIZE
 from .models import MAX_RECRUITMENT_QUEUE_SIZE
 from .models import RECRUITABLE_UNITS
+from .models import UNIT_IMAGES
 from .models import UNIT_NAMES
 from .models import UNIT_PARAMETERS
 from .models import BaseRecruitmentBuilding
 from .models import Village
+
+
+def _unit_image_url(unit_type: str) -> str | None:
+    path = UNIT_IMAGES.get(unit_type)
+    return static(path) if path else None
 
 
 class VillageMixin(LoginRequiredMixin, ContextMixin):
@@ -76,6 +83,7 @@ class VillageMixin(LoginRequiredMixin, ContextMixin):
             {
                 "unit_type": troop.unit_type,
                 "name": str(UNIT_NAMES.get(troop.unit_type, troop.unit_type)),
+                "image": _unit_image_url(troop.unit_type),
                 "count": troop.count,
             }
             for troop in village.troops.filter(count__gt=0).order_by("unit_type")
@@ -92,6 +100,7 @@ class VillageMixin(LoginRequiredMixin, ContextMixin):
                         BUILDING_NAMES.get(recruitment_queue.building_type, recruitment_queue.building_type),
                     ),
                     "name": str(UNIT_NAMES.get(item.unit_type, item.unit_type)),
+                    "image": _unit_image_url(item.unit_type),
                     "completed": item.completed,
                     "quantity": item.quantity,
                     "position": position,
@@ -121,6 +130,36 @@ class VillageListView(LoginRequiredMixin, ListView):
 
 
 village_list = VillageListView.as_view()
+
+
+class UnitsOverviewView(LoginRequiredMixin, TemplateView):
+    template_name = "village/units_overview.html"
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        context["units"] = [
+            {
+                "unit_type": unit_type,
+                "name": str(UNIT_NAMES.get(unit_type, unit_type)),
+                "image": _unit_image_url(unit_type),
+                "wood": unit.wood,
+                "clay": unit.clay,
+                "iron": unit.iron,
+                "pop": unit.pop,
+                "attack": unit.attack,
+                "defense": unit.defense,
+                "defense_cavalry": unit.defense_cavalry,
+                "defense_archer": unit.defense_archer,
+                "speed": unit.speed,
+                "haul": unit.haul,
+                "training_time": format_timedelta(unit.base_recruit_time),
+            }
+            for unit_type, unit in UNIT_PARAMETERS.items()
+        ]
+        return context
+
+
+units_overview_view = UnitsOverviewView.as_view()
 
 
 class VillageDetailView(TemplateView, VillageMixin):
@@ -199,10 +238,17 @@ class BuildingDetailView(TemplateView, VillageMixin):
                     {
                         "unit_type": unit_type,
                         "name": str(UNIT_NAMES.get(unit_type, unit_type)),
+                        "image": _unit_image_url(unit_type),
                         "wood": unit.wood,
                         "clay": unit.clay,
                         "iron": unit.iron,
                         "pop": unit.pop,
+                        "attack": unit.attack,
+                        "defense": unit.defense,
+                        "defense_cavalry": unit.defense_cavalry,
+                        "defense_archer": unit.defense_archer,
+                        "speed": unit.speed,
+                        "haul": unit.haul,
                         "training_time": format_timedelta(building.get_training_time(unit_type)),
                         "max_quantity": building.get_max_recruitable(unit_type),
                     },

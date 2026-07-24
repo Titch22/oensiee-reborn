@@ -317,11 +317,15 @@ a.btn:active {
   margin-bottom: 1rem;
 }
 
-.table.buildings-table thead tr {
+.table.buildings-table thead tr,
+.table.recruit-table thead tr,
+.table.units-table thead tr {
   background: linear-gradient(135deg, #2c1810, #4a2c1a);
 }
 
-.table.buildings-table thead th {
+.table.buildings-table thead th,
+.table.recruit-table thead th,
+.table.units-table thead th {
   color: #f5deb3;
   border-color: #6b4c2a;
   font-weight: 600;
@@ -656,6 +660,32 @@ a.btn:active {
   font-weight: 600;
 }
 
+/* Generic horizontal-scroll wrapper for wide tables (recruit form, units overview) */
+.table-scroll {
+  overflow-x: auto;
+  border: 1px solid #c4a46b;
+  border-radius: 6px;
+}
+
+.table-scroll table {
+  margin-bottom: 0;
+}
+
+/* Unit icons — used anywhere a unit name is displayed (recruit form, units overview,
+   troops panel, training queue). Units without fixture art simply render without one. */
+.unit-icon {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  vertical-align: middle;
+  margin-right: 0.4rem;
+}
+
+.unit-name-cell {
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
 /* Recruit troops form */
 .recruit-section {
   margin-bottom: 1.25rem;
@@ -666,6 +696,11 @@ a.btn:active {
   border-bottom: 2px solid #8b6914;
   padding-bottom: 0.35rem;
   margin-bottom: 0.75rem;
+}
+
+.recruit-table th,
+.recruit-table td {
+  white-space: nowrap;
 }
 
 .recruit-table tbody td {

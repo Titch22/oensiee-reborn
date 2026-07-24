@@ -6,6 +6,7 @@
     <div class="troops-list">
       {% for troop in troops %}
         <div class="troop-item">
+          {% if troop.image %}<img class="unit-icon" src="{{ troop.image }}" alt="">{% endif %}
           <span class="troop-name">{{ troop.name }}</span>
           <span class="troop-count">{{ troop.count }}</span>
         </div>
@@ -22,7 +23,10 @@
         <div class="construction-item{% if item.is_active %} construction-item-active{% else %} construction-item-pending{% endif %}">
           <span class="construction-position">{{ item.position }}</span>
           <div class="construction-info">
-            <span class="construction-name">{{ item.name }} <span class="training-building-name">({{ item.building_name }})</span></span>
+            <span class="construction-name">
+              {% if item.image %}<img class="unit-icon" src="{{ item.image }}" alt="">{% endif %}
+              {{ item.name }} <span class="training-building-name">({{ item.building_name }})</span>
+            </span>
             <span class="construction-levels">{{ item.completed }} / {{ item.quantity }} {% translate "trained" %}</span>
           </div>
           {% if item.is_active %}

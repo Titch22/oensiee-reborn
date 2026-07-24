@@ -58,6 +58,14 @@ UNIT_NAMES = {
     "militia": _("Militia"),
 }
 
+# Units without an entry here simply render without an icon.
+UNIT_IMAGES = {
+    "spear_fighter": "images/units/spear.png",
+    "swordsman": "images/units/sword.png",
+    "axeman": "images/units/axe.png",
+    "archer": "images/units/bow.png",
+}
+
 # Which units each recruitment building can train. Extend as Stable/Workshop get built.
 RECRUITABLE_UNITS = {
     "barracks": ["spear_fighter", "swordsman", "axeman", "archer"],

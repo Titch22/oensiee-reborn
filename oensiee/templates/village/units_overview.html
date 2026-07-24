@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Units" %}{% endblock title %}
+
+{% block content %}
+  <h1>{% translate "Units" %}</h1>
+
+  <div class="table-scroll">
+    <table class="table units-table">
+      <thead>
+        <tr>
+          <th>{% translate "Unit" %}</th>
+          <th title="{% translate 'Attack' %}">{% translate "Atk" %}</th>
+          <th title="{% translate 'General defense' %}">{% translate "Def" %}</th>
+          <th title="{% translate 'Cavalry defense' %}">{% translate "Def. Cav" %}</th>
+          <th title="{% translate 'Archer defense' %}">{% translate "Def. Arch" %}</th>
+          <th>{% translate "Speed" %}</th>
+          <th>{% translate "Haul" %}</th>
+          <th>{% translate "Wood" %}</th>
+          <th>{% translate "Clay" %}</th>
+          <th>{% translate "Iron" %}</th>
+          <th>{% translate "Population" %}</th>
+          <th>{% translate "Training time" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for unit in units %}
+          <tr>
+            <td class="unit-name-cell">
+              {% if unit.image %}<img class="unit-icon" src="{{ unit.image }}" alt="">{% endif %}
+              {{ unit.name }}
+            </td>
+            <td>{{ unit.attack }}</td>
+            <td>{{ unit.defense }}</td>
+            <td>{{ unit.defense_cavalry }}</td>
+            <td>{{ unit.defense_archer }}</td>
+            <td>{{ unit.speed }}</td>
+            <td>{{ unit.haul }}</td>
+            <td>{{ unit.wood }}</td>
+            <td>{{ unit.clay }}</td>
+            <td>{{ unit.iron }}</td>
+            <td>{{ unit.pop }}</td>
+            <td>{{ unit.training_time }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock content %}
