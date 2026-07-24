@@ -1,0 +1,47 @@
+{% load i18n %}
+
+{% if troops %}
+  <div class="troops-section">
+    <h2>{% translate "Troops" %}</h2>
+    <div class="troops-list">
+      {% for troop in troops %}
+        <div class="troop-item">
+          {% if troop.image %}<img class="unit-icon" src="{{ troop.image }}" alt="">{% endif %}
+          <span class="troop-name">{{ troop.name }}</span>
+          <span class="troop-count">{{ troop.count }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+{% endif %}
+
+{% if training_queue %}
+  <div class="training-queue">
+    <h2>{% translate "Training Queue" %}</h2>
+    <div class="construction-list">
+      {% for item in training_queue %}
+        <div class="construction-item{% if item.is_active %} construction-item-active{% else %} construction-item-pending{% endif %}">
+          <span class="construction-position">{{ item.position }}</span>
+          <div class="construction-info">
+            <span class="construction-name">
+              {% if item.image %}<img class="unit-icon" src="{{ item.image }}" alt="">{% endif %}
+              {{ item.name }} <span class="training-building-name">({{ item.building_name }})</span>
+            </span>
+            <span class="construction-levels">{{ item.completed }} / {{ item.quantity }} {% translate "trained" %}</span>
+          </div>
+          {% if item.is_active %}
+            <div class="construction-progress-wrapper">
+              <div class="construction-progress-fill"></div>
+            </div>
+            <span class="construction-timer"
+                  data-finish="{{ item.finish_time_iso }}"
+                  data-total="{{ item.total_seconds }}"
+                  data-done-label="{% translate 'Done!' %}">—</span>
+          {% else %}
+            <span class="construction-timer-pending">{% translate "Waiting…" %}</span>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+{% endif %}

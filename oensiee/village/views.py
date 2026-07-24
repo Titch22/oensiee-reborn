@@ -6,6 +6,7 @@ from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.shortcuts import redirect
+from django.templatetags.static import static
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.generic import ListView
@@ -13,9 +14,21 @@ from django.views.generic import TemplateView
 from django.views.generic.base import ContextMixin
 
 from .forms import VillageNameForm
+from .helpers import format_timedelta
 from .models import BUILDING_NAMES
 from .models import MAX_CONSTRUCTION_QUEUE_SIZE
+from .models import MAX_RECRUITMENT_QUEUE_SIZE
+from .models import RECRUITABLE_UNITS
+from .models import UNIT_IMAGES
+from .models import UNIT_NAMES
+from .models import UNIT_PARAMETERS
+from .models import BaseRecruitmentBuilding
 from .models import Village
+
+
+def _unit_image_url(unit_type: str) -> str | None:
+    path = UNIT_IMAGES.get(unit_type)
+    return static(path) if path else None
 
 
 class VillageMixin(LoginRequiredMixin, ContextMixin):
@@ -65,6 +78,44 @@ class VillageMixin(LoginRequiredMixin, ContextMixin):
         context["construction_queue"] = construction_queue
         context["queue_size"] = len(construction_queue)
         context["max_queue_size"] = MAX_CONSTRUCTION_QUEUE_SIZE
+
+        context["troops"] = [
+            {
+                "unit_type": troop.unit_type,
+                "name": str(UNIT_NAMES.get(troop.unit_type, troop.unit_type)),
+                "image": _unit_image_url(troop.unit_type),
+                "count": troop.count,
+            }
+            for troop in village.troops.filter(count__gt=0).order_by("unit_type")
+        ]
+
+        training_queue = []
+        for recruitment_queue in village.recruitment_queues.all():
+            building = buildings_by_type.get(recruitment_queue.building_type)
+            for position, item in enumerate(recruitment_queue.items.all(), start=1):
+                entry = {
+                    "queue_item_id": item.id,
+                    "building_type": recruitment_queue.building_type,
+                    "building_name": str(
+                        BUILDING_NAMES.get(recruitment_queue.building_type, recruitment_queue.building_type),
+                    ),
+                    "name": str(UNIT_NAMES.get(item.unit_type, item.unit_type)),
+                    "image": _unit_image_url(item.unit_type),
+                    "completed": item.completed,
+                    "quantity": item.quantity,
+                    "position": position,
+                    "is_active": item.next_completion_time is not None,
+                    "finish_time_iso": None,
+                    "total_seconds": None,
+                }
+                if building:
+                    entry["total_seconds"] = int(building.get_training_time(item.unit_type).total_seconds())
+                if item.next_completion_time:
+                    entry["finish_time_iso"] = item.next_completion_time.isoformat()
+                training_queue.append(entry)
+
+        context["training_queue"] = training_queue
+        context["max_recruitment_queue_size"] = MAX_RECRUITMENT_QUEUE_SIZE
         return context
 
 
@@ -79,6 +130,36 @@ class VillageListView(LoginRequiredMixin, ListView):
 
 
 village_list = VillageListView.as_view()
+
+
+class UnitsOverviewView(LoginRequiredMixin, TemplateView):
+    template_name = "village/units_overview.html"
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        context["units"] = [
+            {
+                "unit_type": unit_type,
+                "name": str(UNIT_NAMES.get(unit_type, unit_type)),
+                "image": _unit_image_url(unit_type),
+                "wood": unit.wood,
+                "clay": unit.clay,
+                "iron": unit.iron,
+                "pop": unit.pop,
+                "attack": unit.attack,
+                "defense": unit.defense,
+                "defense_cavalry": unit.defense_cavalry,
+                "defense_archer": unit.defense_archer,
+                "speed": unit.speed,
+                "haul": unit.haul,
+                "training_time": format_timedelta(unit.base_recruit_time),
+            }
+            for unit_type, unit in UNIT_PARAMETERS.items()
+        ]
+        return context
+
+
+units_overview_view = UnitsOverviewView.as_view()
 
 
 class VillageDetailView(TemplateView, VillageMixin):
@@ -145,6 +226,36 @@ class BuildingDetailView(TemplateView, VillageMixin):
         context["requirements"] = requirements
         context["level_table"] = building.get_level_table()
         context["misc_infos"] = building.misc_infos()
+
+        recruitable_units = []
+        recruit_hint = None
+        if isinstance(building, BaseRecruitmentBuilding):
+            if building.current_level <= 0:
+                recruit_hint = _("This building must be built before you can recruit troops here.")
+            for unit_type in building.get_recruitable_units():
+                unit = UNIT_PARAMETERS[unit_type]
+                recruitable_units.append(
+                    {
+                        "unit_type": unit_type,
+                        "name": str(UNIT_NAMES.get(unit_type, unit_type)),
+                        "image": _unit_image_url(unit_type),
+                        "wood": unit.wood,
+                        "clay": unit.clay,
+                        "iron": unit.iron,
+                        "pop": unit.pop,
+                        "attack": unit.attack,
+                        "defense": unit.defense,
+                        "defense_cavalry": unit.defense_cavalry,
+                        "defense_archer": unit.defense_archer,
+                        "speed": unit.speed,
+                        "haul": unit.haul,
+                        "training_time": format_timedelta(building.get_training_time(unit_type)),
+                        "max_quantity": building.get_max_recruitable(unit_type),
+                    },
+                )
+        context["recruitable_units"] = recruitable_units
+        context["recruit_hint"] = recruit_hint
+        context["population_remaining"] = max(0, context["farm_capacity"] - context["current_population"])
         return context
 
 
@@ -211,3 +322,63 @@ class CancelQueueItemView(View, VillageMixin):
 
 
 cancel_queue_item_view = CancelQueueItemView.as_view()
+
+
+_RECRUIT_ERRORS = {
+    "building_not_built": _("Build this building first."),
+    "invalid_quantity": _("Enter a quantity greater than zero."),
+    "unknown_unit": _("Unknown unit type."),
+    "queue_full": _("The recruitment queue is full."),
+    "not_enough_wood": _("Not enough wood."),
+    "not_enough_clay": _("Not enough clay."),
+    "not_enough_iron": _("Not enough iron."),
+    "not_enough_population": _("Not enough population capacity. Upgrade your Farm first."),
+}
+
+
+class RecruitTroopsView(View, VillageMixin):
+    def post(self, request, *args, **kwargs):
+        village = self.get_context_data(**kwargs)["village"]
+        building_type = kwargs.get("building_type")
+        building = village.get_building_by_type(building_type)
+
+        if not building or not isinstance(building, BaseRecruitmentBuilding):
+            messages.error(request, _("Building not found."))
+            return redirect("village:detail", world_id=village.world.id, village_id=village.id)
+
+        any_submitted = False
+        for unit_type in RECRUITABLE_UNITS.get(building_type, []):
+            raw_quantity = request.POST.get(f"quantity_{unit_type}", "").strip()
+            if not raw_quantity:
+                continue
+            any_submitted = True
+            try:
+                quantity = int(raw_quantity)
+            except ValueError:
+                messages.error(request, _("Invalid quantity for %s.") % UNIT_NAMES.get(unit_type, unit_type))
+                continue
+
+            can, reason = building.can_recruit(unit_type, quantity)
+            if can:
+                building.do_recruit(unit_type, quantity)
+                messages.success(
+                    request,
+                    _("%(quantity)d %(unit)s queued for training.")
+                    % {"quantity": quantity, "unit": UNIT_NAMES.get(unit_type, unit_type)},
+                )
+            else:
+                error_msg = _RECRUIT_ERRORS.get(reason) or _("Cannot recruit: unknown error.")
+                messages.error(request, f"{UNIT_NAMES.get(unit_type, unit_type)}: {error_msg}")
+
+        if not any_submitted:
+            messages.error(request, _("Enter a quantity for at least one unit."))
+
+        return redirect(
+            "village:building_detail",
+            world_id=village.world.id,
+            village_id=village.id,
+            building_type=building_type,
+        )
+
+
+recruit_troops_view = RecruitTroopsView.as_view()

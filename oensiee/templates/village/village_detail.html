@@ -3,12 +3,24 @@
 
 {% block title %}{{ village.name }}{% endblock title %}
 
-{% block content %}
-  {% include "components/village_header.html" %}
+{% block bodyclass %}village-page{% endblock bodyclass %}
 
-  <div class="buildings-section">
-    <h2>{% translate "Buildings" %}</h2>
-    {% include "components/table.html" with table_class="table buildings-table" %}
+{% block content %}
+  {% include "components/village_name.html" %}
+
+  <div class="village-columns">
+    <div class="village-column-main">
+      {% include "components/construction_queue.html" %}
+
+      <div class="buildings-section">
+        <h2>{% translate "Buildings" %}</h2>
+        {% include "components/table.html" with table_class="table buildings-table" %}
+      </div>
+    </div>
+
+    <div class="village-column-side">
+      {% include "components/troops_panel.html" %}
+    </div>
   </div>
 
   <div class="rename-section mt-4">

@@ -3,6 +3,8 @@
 
 {% block title %}{{ building_name }} - {{ village.name }}{% endblock title %}
 
+{% block bodyclass %}village-page{% endblock bodyclass %}
+
 {% block content %}
   {% include "components/village_header.html" %}
 
@@ -61,5 +63,92 @@
       </div>
     </div>
   {% endfor %}
+
+  {% if recruitable_units %}
+    <div class="recruit-section">
+      <h2>{% translate "Recruit Troops" %}</h2>
+      {% if recruit_hint %}
+        <p class="recruit-hint">{{ recruit_hint }}</p>
+      {% endif %}
+      <form method="post"
+            action="{% url 'village:recruit' village.world.id village.id building.building_type %}"
+            class="recruit-form"
+            data-wood="{{ village.wood }}"
+            data-clay="{{ village.clay }}"
+            data-iron="{{ village.iron }}"
+            data-population-remaining="{{ population_remaining }}">
+        {% csrf_token %}
+        <div class="table-scroll">
+        <table class="table recruit-table">
+          <thead>
+            <tr>
+              <th>{% translate "Unit" %}</th>
+              <th title="{% translate 'Attack' %}">{% translate "Atk" %}</th>
+              <th title="{% translate 'General defense' %}">{% translate "Def" %}</th>
+              <th title="{% translate 'Cavalry defense' %}">{% translate "Def. Cav" %}</th>
+              <th title="{% translate 'Archer defense' %}">{% translate "Def. Arch" %}</th>
+              <th>{% translate "Speed" %}</th>
+              <th>{% translate "Haul" %}</th>
+              <th>{% translate "Wood" %}</th>
+              <th>{% translate "Clay" %}</th>
+              <th>{% translate "Iron" %}</th>
+              <th>{% translate "Population" %}</th>
+              <th>{% translate "Training time" %}</th>
+              <th>{% translate "Quantity" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for unit in recruitable_units %}
+              <tr class="recruit-row"
+                  data-unit-type="{{ unit.unit_type }}"
+                  data-wood-cost="{{ unit.wood }}"
+                  data-clay-cost="{{ unit.clay }}"
+                  data-iron-cost="{{ unit.iron }}"
+                  data-pop-cost="{{ unit.pop }}">
+                <td class="unit-name-cell">
+                  {% if unit.image %}<img class="unit-icon" src="{{ unit.image }}" alt="">{% endif %}
+                  {{ unit.name }}
+                </td>
+                <td>{{ unit.attack }}</td>
+                <td>{{ unit.defense }}</td>
+                <td>{{ unit.defense_cavalry }}</td>
+                <td>{{ unit.defense_archer }}</td>
+                <td>{{ unit.speed }}</td>
+                <td>{{ unit.haul }}</td>
+                <td>{{ unit.wood }}</td>
+                <td>{{ unit.clay }}</td>
+                <td>{{ unit.iron }}</td>
+                <td>{{ unit.pop }}</td>
+                <td>{{ unit.training_time }}</td>
+                <td class="recruit-quantity-cell">
+                  <input type="number"
+                         min="0"
+                         max="{{ unit.max_quantity }}"
+                         step="1"
+                         name="quantity_{{ unit.unit_type }}"
+                         id="quantity_{{ unit.unit_type }}"
+                         class="recruit-quantity-input"
+                         placeholder="0"
+                         {% if recruit_hint %}disabled{% endif %}>
+                  <button type="button"
+                          class="recruit-max-button"
+                          data-target="quantity_{{ unit.unit_type }}"
+                          data-max="{{ unit.max_quantity }}"
+                          {% if recruit_hint %}disabled{% endif %}>{% translate "MAX" %}</button>
+                  <span class="recruit-max-hint">({{ unit.max_quantity }} {% translate "max" %})</span>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        </div>
+        <button type="submit"
+                class="btn btn-sm btn-outline-secondary"
+                {% if recruit_hint %}disabled{% endif %}>{% translate "Recruit" %}</button>
+      </form>
+    </div>
+  {% endif %}
+
+  {% include "components/troops_panel.html" %}
 
 {% endblock content %}
