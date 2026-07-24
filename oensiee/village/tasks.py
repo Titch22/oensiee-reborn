@@ -127,3 +127,99 @@ def complete_unit_training(
         queue = item.queue
         RecruitmentQueueItem.objects.filter(id=item.id).delete()
         queue.start_next_queued_item()
+
+
+@shared_task(bind=True, max_retries=3)
+def resolve_troop_movement(self, movement_id: int) -> None:
+    """Resolve a TroopMovement on arrival: reinforce, come home, or fight.
+
+    Scheduled with eta= by _create_movement() (models.py). The conditional update() on
+    resolved=False is the idempotency guard, mirroring complete_building_upgrade's
+    is_upgrading=True->False guard: a re-delivered task finds resolved already True and
+    no-ops.
+    """
+    from oensiee.village.combat import resolve_combat
+    from oensiee.village.models import CombatReport
+    from oensiee.village.models import StationedTroop
+    from oensiee.village.models import Troop
+    from oensiee.village.models import TroopMovement
+    from oensiee.village.models import _create_movement  # lazy to avoid circular import
+
+    updated = TroopMovement.objects.filter(id=movement_id, resolved=False).update(resolved=True)
+    if not updated:
+        return
+
+    movement = (
+        TroopMovement.objects.select_related("origin_village__world", "destination_village__world")
+        .prefetch_related("units")
+        .filter(id=movement_id)
+        .first()
+    )
+    if movement is None:
+        return
+
+    quantities = {unit.unit_type: unit.quantity for unit in movement.units.all()}
+
+    if movement.movement_type == "support":
+        for unit_type, quantity in quantities.items():
+            stationed, _created = StationedTroop.objects.get_or_create(
+                origin_village=movement.origin_village,
+                stationed_at_village=movement.destination_village,
+                unit_type=unit_type,
+            )
+            StationedTroop.objects.filter(id=stationed.id).update(
+                count=models.F("count") + quantity,
+            )
+
+        CombatReport.objects.create(
+            origin_village=movement.origin_village,
+            destination_village=movement.destination_village,
+            movement_type="support",
+            arrival_time=movement.arrival_time,
+            units_sent=quantities,
+        )
+
+    elif movement.movement_type == "return":
+        for unit_type, quantity in quantities.items():
+            troop, _created = Troop.objects.get_or_create(
+                village=movement.destination_village,
+                unit_type=unit_type,
+            )
+            Troop.objects.filter(id=troop.id).update(count=models.F("count") + quantity)
+
+    elif movement.movement_type == "attack":
+        defender_village = movement.destination_village
+        defender_army: dict[str, int] = {}
+        for troop in defender_village.troops.filter(count__gt=0):
+            defender_army[troop.unit_type] = defender_army.get(troop.unit_type, 0) + troop.count
+        for stationed in defender_village.foreign_troops_stationed.filter(count__gt=0):
+            defender_army[stationed.unit_type] = defender_army.get(stationed.unit_type, 0) + stationed.count
+
+        # NOTE: resolve_combat() is a stub that returns both armies unchanged, so there are
+        # no losses to apply to the defender's stock (own or stationed) yet. Once real
+        # combat math exists, this is where defender losses need to be written back —
+        # deliberately not attempted now since there's no rule yet for allocating losses
+        # across the village's own troops vs. multiple StationedTroop sources.
+        remaining_attacker, remaining_defender = resolve_combat(quantities, defender_army)
+
+        CombatReport.objects.create(
+            origin_village=movement.origin_village,
+            destination_village=movement.destination_village,
+            movement_type="attack",
+            arrival_time=movement.arrival_time,
+            units_sent=quantities,
+            remaining_attacker=remaining_attacker,
+            remaining_defender=remaining_defender,
+        )
+
+        surviving = {unit_type: count for unit_type, count in remaining_attacker.items() if count > 0}
+        if surviving:
+            _create_movement(
+                defender_village,
+                movement.origin_village,
+                "return",
+                surviving,
+                defender_village.world,
+            )
+
+    movement.delete()

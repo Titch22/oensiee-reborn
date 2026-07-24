@@ -1,3 +1,4 @@
+import math
 import random
 from datetime import timedelta
 
@@ -294,6 +295,31 @@ class Village(models.Model):
 
         return True, ""
 
+    def distance_to(self, other: "Village") -> float:
+        """Straight-line distance in tiles."""
+        return math.hypot(self.x - other.x, self.y - other.y)
+
+    def send_troops(
+        self,
+        destination: "Village",
+        movement_type: str,
+        quantities: dict[str, int],
+    ) -> "TroopMovement":
+        """Dispatch `quantities` (unit_type -> count) from this village to `destination`.
+
+        Only used for the initial dispatch (attack/support) — the sent units are deducted
+        from this village's Troop stock immediately, mirroring how do_upgrade()/do_recruit()
+        deduct resources upfront. Return legs (recalled support, surviving attackers) don't
+        touch a Troop row at their source since those units aren't stored anywhere except
+        inside the travelling TroopMovementUnit rows — see _create_movement().
+        """
+        for unit_type, quantity in quantities.items():
+            Troop.objects.filter(village=self, unit_type=unit_type).update(
+                count=models.F("count") - quantity,
+            )
+
+        return _create_movement(self, destination, movement_type, quantities, self.world)
+
 
 class ConstructionQueue(models.Model):
     """Permanent, one-per-village container for that village's ConstructionQueueItem rows.
@@ -421,6 +447,175 @@ class RecruitmentQueueItem(models.Model):
 
     def __str__(self):
         return f"{self.completed}/{self.quantity} {self.unit_type} in {self.queue.village.name}"
+
+
+class TroopMovement(models.Model):
+    """A group of troops travelling between two villages, one leg at a time.
+
+    Not a per-village queue like ConstructionQueue/RecruitmentQueue — many movements can be
+    in flight for the same village simultaneously, each scheduling its own independent
+    Celery completion task (see _create_movement()), so there's no "next in queue" to advance.
+    """
+
+    id = models.AutoField(primary_key=True)
+    origin_village = models.ForeignKey(
+        Village,
+        on_delete=models.CASCADE,
+        related_name="outgoing_movements",
+    )
+    destination_village = models.ForeignKey(
+        Village,
+        on_delete=models.CASCADE,
+        related_name="incoming_movements",
+    )
+    # "attack" | "support" | "return"
+    movement_type = models.CharField(max_length=20)
+    departed_at = models.DateTimeField(auto_now_add=True)
+    arrival_time = models.DateTimeField()
+    resolved = models.BooleanField(default=False)
+    # Celery AsyncResult id for the scheduled arrival task.
+    celery_task_id = models.CharField(max_length=255, null=True, blank=True)
+
+    class Meta:
+        ordering = ["arrival_time", "id"]
+
+    def __str__(self):
+        return f"{self.movement_type} {self.origin_village_id} -> {self.destination_village_id}"
+
+
+class TroopMovementUnit(models.Model):
+    """One unit-type/quantity line within a TroopMovement's travelling army."""
+
+    id = models.AutoField(primary_key=True)
+    movement = models.ForeignKey(
+        TroopMovement,
+        on_delete=models.CASCADE,
+        related_name="units",
+    )
+    unit_type = models.CharField(max_length=100)
+    quantity = models.PositiveIntegerField()
+
+    class Meta:
+        unique_together = ("movement", "unit_type")
+
+    def __str__(self):
+        return f"{self.quantity}x {self.unit_type}"
+
+
+class StationedTroop(models.Model):
+    """Support troops from origin_village currently reinforcing stationed_at_village.
+
+    Displayed separately from the host village's own Troop stock. Either the origin
+    village's owner or the hosting village's owner may recall them (see
+    RecallStationedTroopsView), which sends them home as a "return" TroopMovement.
+    """
+
+    id = models.AutoField(primary_key=True)
+    origin_village = models.ForeignKey(
+        Village,
+        on_delete=models.CASCADE,
+        related_name="troops_stationed_elsewhere",
+    )
+    stationed_at_village = models.ForeignKey(
+        Village,
+        on_delete=models.CASCADE,
+        related_name="foreign_troops_stationed",
+    )
+    unit_type = models.CharField(max_length=100)
+    count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        unique_together = ("origin_village", "stationed_at_village", "unit_type")
+
+    def __str__(self):
+        return f"{self.count}x {self.unit_type} from {self.origin_village.name} at {self.stationed_at_village.name}"
+
+
+class CombatReport(models.Model):
+    """Permanent record of a resolved "attack" or "support" TroopMovement.
+
+    Unlike TroopMovement (deleted once resolved — it only tracks what's in flight),
+    reports are never deleted, so both the origin and destination village owners can look
+    back at what happened. Created by resolve_troop_movement() just before it deletes the
+    TroopMovement it's reporting on. "return" movements don't get a report — there's
+    nothing to report on beyond troops simply arriving home.
+
+    units_sent/remaining_attacker/remaining_defender are unit_type -> quantity snapshots
+    (JSON, not a child table): unlike TroopMovementUnit, these never need an atomic
+    per-unit update after creation, they're a write-once historical record.
+    """
+
+    id = models.AutoField(primary_key=True)
+    origin_village = models.ForeignKey(
+        Village,
+        on_delete=models.CASCADE,
+        related_name="combat_reports_sent",
+    )
+    destination_village = models.ForeignKey(
+        Village,
+        on_delete=models.CASCADE,
+        related_name="combat_reports_received",
+    )
+    # "attack" | "support"
+    movement_type = models.CharField(max_length=20)
+    arrival_time = models.DateTimeField()
+    units_sent = models.JSONField(default=dict)
+    # Attack-only — null for "support" reports.
+    remaining_attacker = models.JSONField(null=True, blank=True)
+    remaining_defender = models.JSONField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-arrival_time", "-id"]
+
+    def __str__(self):
+        return f"{self.movement_type} report: {self.origin_village.name} -> {self.destination_village.name}"
+
+
+def _movement_duration(quantities: dict[str, int], distance: float, world) -> timedelta:
+    """Travel time for a mixed army: the *slowest* selected unit's speed (minutes/tile)
+    applies to the whole group, scaled by world speed the same way build/training time are
+    (get_build_time(), get_training_time() above) — divided by world.speed_multiplier.
+    """
+    slowest_speed = max(UNIT_PARAMETERS[unit_type].speed for unit_type in quantities)
+    world_speed = world.speed_multiplier or 1
+    return timedelta(minutes=slowest_speed * distance) / world_speed
+
+
+def _create_movement(
+    origin: "Village",
+    destination: "Village",
+    movement_type: str,
+    quantities: dict[str, int],
+    world,
+) -> TroopMovement:
+    """Create a TroopMovement + its TroopMovementUnit rows and schedule its arrival.
+
+    Same two-step filter().update() pattern as start_queued_upgrade()/
+    start_queued_recruitment(): set the row first, then attach the resulting Celery
+    task id, so a task that fires before this second update still finds the movement.
+    """
+    from oensiee.village.tasks import resolve_troop_movement  # lazy to avoid circular import
+
+    distance = origin.distance_to(destination)
+    arrival_time = timezone.now() + _movement_duration(quantities, distance, world)
+
+    movement = TroopMovement.objects.create(
+        origin_village=origin,
+        destination_village=destination,
+        movement_type=movement_type,
+        arrival_time=arrival_time,
+    )
+    TroopMovementUnit.objects.bulk_create(
+        [
+            TroopMovementUnit(movement=movement, unit_type=unit_type, quantity=quantity)
+            for unit_type, quantity in quantities.items()
+        ],
+    )
+
+    result = resolve_troop_movement.apply_async(args=[movement.id], eta=arrival_time)
+    TroopMovement.objects.filter(id=movement.id).update(celery_task_id=result.id)
+
+    return movement
 
 
 class BaseBuildingManager(models.Manager):

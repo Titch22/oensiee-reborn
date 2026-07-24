@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Combat reports" %} - {{ village.name }}{% endblock title %}
+
+{% block bodyclass %}village-page{% endblock bodyclass %}
+
+{% block content %}
+  {% include "components/village_header.html" %}
+
+  <div class="reports-section">
+    <h1>{% translate "Combat reports" %}</h1>
+
+    {% if reports %}
+      <div class="report-list">
+        {% for report in reports %}
+          <div class="report-item report-item-{{ report.movement_type }}">
+            <div class="report-header">
+              <span class="report-badge report-badge-{{ report.movement_type }}">
+                {% if report.movement_type == "attack" %}{% translate "Attack" %}{% else %}{% translate "Support" %}{% endif %}
+              </span>
+              <span class="report-badge report-badge-{{ report.direction }}">
+                {% if report.direction == "sent" %}{% translate "Sent" %}{% else %}{% translate "Received" %}{% endif %}
+              </span>
+              <span class="report-route">
+                {% if report.direction == "sent" %}
+                  {% translate "To" %} {{ report.destination_name }}
+                {% else %}
+                  {% translate "From" %} {{ report.origin_name }}
+                {% endif %}
+              </span>
+              <span class="report-time">{{ report.arrival_time }}</span>
+            </div>
+
+            <div class="report-body">
+              <div class="report-army">
+                <h3>{% translate "Units sent" %}</h3>
+                <div class="report-unit-list">
+                  {% for unit in report.units_sent %}
+                    <span class="report-unit">
+                      {% if unit.image %}<img class="unit-icon" src="{{ unit.image }}" alt="">{% endif %}
+                      {{ unit.quantity }}&times;{{ unit.name }}
+                    </span>
+                  {% endfor %}
+                </div>
+              </div>
+
+              {% if report.movement_type == "attack" %}
+                <div class="report-army">
+                  <h3>{% translate "Attacker remaining" %}</h3>
+                  <div class="report-unit-list">
+                    {% for unit in report.remaining_attacker %}
+                      <span class="report-unit">
+                        {% if unit.image %}<img class="unit-icon" src="{{ unit.image }}" alt="">{% endif %}
+                        {{ unit.quantity }}&times;{{ unit.name }}
+                      </span>
+                    {% empty %}
+                      <span class="report-unit-empty">{% translate "None" %}</span>
+                    {% endfor %}
+                  </div>
+                </div>
+                <div class="report-army">
+                  <h3>{% translate "Defender remaining" %}</h3>
+                  <div class="report-unit-list">
+                    {% for unit in report.remaining_defender %}
+                      <span class="report-unit">
+                        {% if unit.image %}<img class="unit-icon" src="{{ unit.image }}" alt="">{% endif %}
+                        {{ unit.quantity }}&times;{{ unit.name }}
+                      </span>
+                    {% empty %}
+                      <span class="report-unit-empty">{% translate "None" %}</span>
+                    {% endfor %}
+                  </div>
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p>{% translate "No combat reports yet." %}</p>
+    {% endif %}
+  </div>
+{% endblock content %}

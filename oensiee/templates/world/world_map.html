@@ -13,6 +13,10 @@
     <canvas id="map-canvas"></canvas>
     <div id="map-tooltip"></div>
     <div id="map-coords"></div>
+    <div id="map-village-picker">
+      <select id="map-village-picker-select"></select>
+      <button type="button" id="map-village-picker-go">{% translate "Send troops" %}</button>
+    </div>
   </div>
 
   <div class="map-legend mt-2">
@@ -29,11 +33,12 @@
       {% translate "Barbarian village" %}
     </span>
     <span class="ms-auto small text-muted">
-      {% translate "Scroll to zoom · Drag to pan · Click your village to visit" %}
+      {% translate "Scroll to zoom · Drag to pan · Click your village to visit, click another to send troops" %}
     </span>
   </div>
 
   {{ villages_data|json_script:"villagesData" }}
+  {{ my_villages|json_script:"myVillagesData" }}
   {{world.width|json_script:"map_width"}}
   {{world.height|json_script:"map_height"}}
 
@@ -43,6 +48,7 @@
     const MAP_WIDTH  = JSON.parse(document.getElementById('map_width').textContent);
     const MAP_HEIGHT =JSON.parse(document.getElementById('map_height').textContent);
     const VILLAGES   = JSON.parse(document.getElementById('villagesData').textContent);
+    const MY_VILLAGES = JSON.parse(document.getElementById('myVillagesData').textContent);
     const LABEL_YOU      = "{% translate 'You' %}";
     const LABEL_BARBARIAN = "{% translate 'Barbarian' %}";
 
@@ -60,6 +66,9 @@
     const ctx      = canvas.getContext('2d');
     const tooltip  = document.getElementById('map-tooltip');
     const coordsEl = document.getElementById('map-coords');
+    const picker       = document.getElementById('map-village-picker');
+    const pickerSelect = document.getElementById('map-village-picker-select');
+    const pickerGo      = document.getElementById('map-village-picker-go');
 
     // O(1) village lookup by "x,y" key
     const villageIndex = Object.create(null);
@@ -183,12 +192,59 @@
       }
     }
 
+    // ── Send-troops village picker ─────────────────────────
+    function hidePicker() {
+      picker.style.display = 'none';
+    }
+
+    function sendTroopsUrl(originVillageId, tileX, tileY) {
+      const village = MY_VILLAGES.find(v => v.id === originVillageId);
+      if (!village) return null;
+      return village.send_troops_url + '?target_x=' + tileX + '&target_y=' + tileY;
+    }
+
+    function showPicker(clientX, clientY, tileX, tileY) {
+      pickerSelect.innerHTML = '';
+      MY_VILLAGES.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v.id;
+        opt.textContent = v.name;
+        pickerSelect.appendChild(opt);
+      });
+      picker.style.left = (clientX + 14) + 'px';
+      picker.style.top  = (clientY + 14) + 'px';
+      picker.style.display = 'flex';
+      pickerGo.onclick = () => {
+        const url = sendTroopsUrl(parseInt(pickerSelect.value, 10), tileX, tileY);
+        if (url) window.location.href = url;
+      };
+    }
+
+    function handleVillageClick(v, tileX, tileY, clientX, clientY) {
+      if (v.is_mine) {
+        if (v.url) window.location.href = v.url;
+        return;
+      }
+      if (MY_VILLAGES.length === 0) return;
+      if (MY_VILLAGES.length === 1) {
+        const url = sendTroopsUrl(MY_VILLAGES[0].id, tileX, tileY);
+        if (url) window.location.href = url;
+        return;
+      }
+      showPicker(clientX, clientY, tileX, tileY);
+    }
+
+    document.addEventListener('click', e => {
+      if (picker.style.display !== 'none' && picker.style.display !== '' && !picker.contains(e.target)) hidePicker();
+    });
+
     // ── Pan & zoom events ──────────────────────────────────
     canvas.addEventListener('mousedown', e => {
       isDragging = true;
       hasMoved   = false;
       canvas.style.cursor = 'grabbing';
       dragStart = { x: e.clientX, y: e.clientY, ox: offsetX, oy: offsetY };
+      hidePicker();
     });
 
     window.addEventListener('mousemove', e => {
@@ -225,7 +281,7 @@
         tooltip.innerHTML =
           '<strong>' + escHtml(v.name) + '</strong><br>' +
           escHtml(ownerLabel) + ' · ' + tileX + '|' + tileY;
-        canvas.style.cursor = v.url ? 'pointer' : 'default';
+        canvas.style.cursor = (v.url || MY_VILLAGES.length > 0) ? 'pointer' : 'default';
       } else {
         tooltip.style.display = 'none';
         canvas.style.cursor = 'grab';
@@ -245,13 +301,14 @@
           const tileX = Math.floor((mx + offsetX) / tileSize);
           const tileY = Math.floor((my + offsetY) / tileSize);
           const v = villageIndex[tileX + ',' + tileY];
-          if (v && v.url) window.location.href = v.url;
+          if (v) handleVillageClick(v, tileX, tileY, e.clientX, e.clientY);
         }
       }
     });
 
     canvas.addEventListener('wheel', e => {
       e.preventDefault();
+      hidePicker();
       const rect = canvas.getBoundingClientRect();
       const mx = e.clientX - rect.left;
       const my = e.clientY - rect.top;

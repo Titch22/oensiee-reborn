@@ -3,13 +3,17 @@ from django.core.exceptions import FieldDoesNotExist
 
 from .models import Barracks
 from .models import ClayPit
+from .models import CombatReport
 from .models import ConstructionQueueItem
 from .models import Farm
 from .models import Headquarters
 from .models import IronMine
 from .models import RecruitmentQueueItem
+from .models import StationedTroop
 from .models import TimberCamp
 from .models import Troop
+from .models import TroopMovement
+from .models import TroopMovementUnit
 from .models import Village
 from .models import Warehouse
 
@@ -130,3 +134,39 @@ class RecruitmentQueueItemAdmin(admin.ModelAdmin):
     )
     list_filter = list(pick_available_fields(RecruitmentQueueItem, ("queue",)))
     ordering = ("queued_at", "id")
+
+
+class TroopMovementUnitInline(admin.TabularInline):
+    model = TroopMovementUnit
+    extra = 0
+
+
+@admin.register(TroopMovement)
+class TroopMovementAdmin(admin.ModelAdmin):
+    list_display = pick_available_fields(
+        TroopMovement,
+        ("id", "origin_village", "destination_village", "movement_type", "departed_at", "arrival_time", "resolved"),
+    )
+    list_filter = list(pick_available_fields(TroopMovement, ("movement_type", "resolved")))
+    ordering = ("arrival_time", "id")
+    inlines = [TroopMovementUnitInline]
+
+
+@admin.register(StationedTroop)
+class StationedTroopAdmin(admin.ModelAdmin):
+    list_display = pick_available_fields(
+        StationedTroop,
+        ("id", "origin_village", "stationed_at_village", "unit_type", "count"),
+    )
+    list_filter = list(pick_available_fields(StationedTroop, ("origin_village", "stationed_at_village")))
+    ordering = ("stationed_at_village", "unit_type")
+
+
+@admin.register(CombatReport)
+class CombatReportAdmin(admin.ModelAdmin):
+    list_display = pick_available_fields(
+        CombatReport,
+        ("id", "origin_village", "destination_village", "movement_type", "arrival_time"),
+    )
+    list_filter = list(pick_available_fields(CombatReport, ("movement_type",)))
+    ordering = ("-arrival_time", "-id")

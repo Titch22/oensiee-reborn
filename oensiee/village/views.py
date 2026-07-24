@@ -3,9 +3,11 @@ from typing import Any
 
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib import messages
+from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.shortcuts import redirect
+from django.shortcuts import render
 from django.templatetags.static import static
 from django.utils.translation import gettext_lazy as _
 from django.views import View
@@ -23,12 +25,92 @@ from .models import UNIT_IMAGES
 from .models import UNIT_NAMES
 from .models import UNIT_PARAMETERS
 from .models import BaseRecruitmentBuilding
+from .models import CombatReport
+from .models import StationedTroop
 from .models import Village
+from .models import _create_movement
 
 
 def _unit_image_url(unit_type: str) -> str | None:
     path = UNIT_IMAGES.get(unit_type)
     return static(path) if path else None
+
+
+def _movement_entry(movement) -> dict[str, Any]:
+    total_seconds = int((movement.arrival_time - movement.departed_at).total_seconds())
+    return {
+        "id": movement.id,
+        "movement_type": movement.movement_type,
+        "origin_name": movement.origin_village.name,
+        "destination_name": movement.destination_village.name,
+        "units": [
+            {
+                "unit_type": unit.unit_type,
+                "name": str(UNIT_NAMES.get(unit.unit_type, unit.unit_type)),
+                "image": _unit_image_url(unit.unit_type),
+                "quantity": unit.quantity,
+            }
+            for unit in movement.units.all()
+        ],
+        "arrival_time_iso": movement.arrival_time.isoformat(),
+        "total_seconds": total_seconds,
+    }
+
+
+def _group_stationed_troops(queryset, other_village_field: str) -> list[dict[str, Any]]:
+    """Group StationedTroop rows (all sharing the same origin/stationed_at pair) into one
+    entry per pair with a nested unit list, for a single "Send back" button per stack.
+    """
+    groups: dict[int, dict[str, Any]] = {}
+    for stationed in queryset:
+        other_village = getattr(stationed, other_village_field)
+        group = groups.setdefault(
+            other_village.id,
+            {
+                "origin_village_id": stationed.origin_village_id,
+                "stationed_at_village_id": stationed.stationed_at_village_id,
+                "other_village_name": other_village.name,
+                "units": [],
+            },
+        )
+        group["units"].append(
+            {
+                "unit_type": stationed.unit_type,
+                "name": str(UNIT_NAMES.get(stationed.unit_type, stationed.unit_type)),
+                "image": _unit_image_url(stationed.unit_type),
+                "count": stationed.count,
+            },
+        )
+    return list(groups.values())
+
+
+def _format_army(army: dict[str, int] | None) -> list[dict[str, Any]] | None:
+    if army is None:
+        return None
+    return [
+        {
+            "unit_type": unit_type,
+            "name": str(UNIT_NAMES.get(unit_type, unit_type)),
+            "image": _unit_image_url(unit_type),
+            "quantity": quantity,
+        }
+        for unit_type, quantity in army.items()
+        if quantity
+    ]
+
+
+def _report_entry(report: CombatReport, village: Village) -> dict[str, Any]:
+    return {
+        "id": report.id,
+        "movement_type": report.movement_type,
+        "direction": "sent" if report.origin_village_id == village.id else "received",
+        "origin_name": report.origin_village.name,
+        "destination_name": report.destination_village.name,
+        "arrival_time": report.arrival_time,
+        "units_sent": _format_army(report.units_sent),
+        "remaining_attacker": _format_army(report.remaining_attacker),
+        "remaining_defender": _format_army(report.remaining_defender),
+    }
 
 
 class VillageMixin(LoginRequiredMixin, ContextMixin):
@@ -116,6 +198,27 @@ class VillageMixin(LoginRequiredMixin, ContextMixin):
 
         context["training_queue"] = training_queue
         context["max_recruitment_queue_size"] = MAX_RECRUITMENT_QUEUE_SIZE
+
+        context["outgoing_movements"] = [
+            _movement_entry(movement)
+            for movement in village.outgoing_movements.filter(resolved=False)
+            .select_related("destination_village")
+            .prefetch_related("units")
+        ]
+        context["incoming_movements"] = [
+            _movement_entry(movement)
+            for movement in village.incoming_movements.filter(resolved=False)
+            .select_related("origin_village")
+            .prefetch_related("units")
+        ]
+        context["stationed_elsewhere"] = _group_stationed_troops(
+            village.troops_stationed_elsewhere.select_related("stationed_at_village").order_by("unit_type"),
+            "stationed_at_village",
+        )
+        context["foreign_troops_here"] = _group_stationed_troops(
+            village.foreign_troops_stationed.select_related("origin_village").order_by("unit_type"),
+            "origin_village",
+        )
         return context
 
 
@@ -262,6 +365,22 @@ class BuildingDetailView(TemplateView, VillageMixin):
 building_detail_view = BuildingDetailView.as_view()
 
 
+class CombatReportsView(TemplateView, VillageMixin):
+    template_name = "village/combat_reports.html"
+
+    def get_context_data(self, **kwargs) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        village = context["village"]
+        reports = CombatReport.objects.filter(
+            Q(origin_village=village) | Q(destination_village=village),
+        ).select_related("origin_village", "destination_village")
+        context["reports"] = [_report_entry(report, village) for report in reports]
+        return context
+
+
+combat_reports_view = CombatReportsView.as_view()
+
+
 _UPGRADE_ERRORS = {
     "max_level": _("This building is already at its maximum level."),
     "queue_full": _("The construction queue is full."),
@@ -382,3 +501,108 @@ class RecruitTroopsView(View, VillageMixin):
 
 
 recruit_troops_view = RecruitTroopsView.as_view()
+
+
+class SendTroopsView(View, VillageMixin):
+    def get(self, request, *args, **kwargs):
+        context = self.get_context_data(**kwargs)
+        # Pre-fill from the map's "send troops here" link (village:target_x/target_y).
+        context["target_x"] = request.GET.get("target_x", "")
+        context["target_y"] = request.GET.get("target_y", "")
+        return render(request, "village/send_troops.html", context)
+
+    def post(self, request, *args, **kwargs):
+        village = self.get_context_data(**kwargs)["village"]
+
+        try:
+            target_x = int(request.POST.get("target_x", ""))
+            target_y = int(request.POST.get("target_y", ""))
+        except ValueError:
+            messages.error(request, _("Enter valid coordinates."))
+            return self._redirect(village)
+
+        movement_type = request.POST.get("movement_type")
+        if movement_type not in ("attack", "support"):
+            messages.error(request, _("Invalid movement type."))
+            return self._redirect(village)
+
+        destination = Village.objects.filter(world=village.world, x=target_x, y=target_y).first()
+        if destination is None:
+            messages.error(request, _("No village at these coordinates."))
+            return self._redirect(village)
+
+        if destination.id == village.id:
+            messages.error(request, _("You cannot send troops to the same village."))
+            return self._redirect(village)
+
+        if movement_type == "attack" and destination.owner_id == village.owner_id:
+            messages.error(request, _("You cannot attack your own village."))
+            return self._redirect(village)
+
+        quantities: dict[str, int] = {}
+        for troop in village.troops.filter(count__gt=0):
+            raw_quantity = request.POST.get(f"quantity_{troop.unit_type}", "").strip()
+            if not raw_quantity:
+                continue
+            try:
+                quantity = int(raw_quantity)
+            except ValueError:
+                continue
+            if quantity <= 0:
+                continue
+            if quantity > troop.count:
+                messages.error(
+                    request,
+                    _("Not enough %s.") % UNIT_NAMES.get(troop.unit_type, troop.unit_type),
+                )
+                return self._redirect(village)
+            quantities[troop.unit_type] = quantity
+
+        if not quantities:
+            messages.error(request, _("Select at least one unit to send."))
+            return self._redirect(village)
+
+        village.send_troops(destination, movement_type, quantities)
+        messages.success(request, _("Troops sent."))
+        return self._redirect(village)
+
+    @staticmethod
+    def _redirect(village):
+        return redirect("village:detail", world_id=village.world.id, village_id=village.id)
+
+
+send_troops_view = SendTroopsView.as_view()
+
+
+class RecallStationedTroopsView(LoginRequiredMixin, View):
+    def post(self, request, *args, **kwargs):
+        origin_village = get_object_or_404(Village, id=kwargs.get("origin_village_id"))
+        stationed_at_village = get_object_or_404(Village, id=kwargs.get("stationed_at_village_id"))
+
+        if request.user.id not in {origin_village.owner_id, stationed_at_village.owner_id}:
+            raise Http404("Not found.")
+
+        stationed_troops = StationedTroop.objects.filter(
+            origin_village=origin_village,
+            stationed_at_village=stationed_at_village,
+        )
+        quantities = {troop.unit_type: troop.count for troop in stationed_troops if troop.count > 0}
+
+        if quantities:
+            _create_movement(
+                stationed_at_village,
+                origin_village,
+                "return",
+                quantities,
+                stationed_at_village.world,
+            )
+            stationed_troops.delete()
+            messages.success(request, _("Troops recalled."))
+        else:
+            messages.error(request, _("No troops to recall."))
+
+        redirect_village = stationed_at_village if request.user.id == stationed_at_village.owner_id else origin_village
+        return redirect("village:detail", world_id=redirect_village.world.id, village_id=redirect_village.id)
+
+
+recall_stationed_troops_view = RecallStationedTroopsView.as_view()
