@@ -118,6 +118,45 @@ a.btn:active {
  *                      |___/
  */
 
+/* Village pages are content-dense (resource bar, queues, buildings table, troops)
+   and read better using more of the screen on large monitors than Bootstrap's default
+   .container cap (1320px). Left as-is on small/mobile screens — only widens from the
+   lg breakpoint up, scoped to village pages only via body.village-page. */
+@media (min-width: 992px) {
+  body.village-page .container {
+    max-width: 1400px;
+  }
+}
+
+@media (min-width: 1400px) {
+  body.village-page .container {
+    max-width: 1700px;
+  }
+}
+
+/* Village detail page: single column (stacked) by default, matching mobile — becomes a
+   2-column layout on the village-detail page itself from the same lg breakpoint the
+   container widens at. Left/main: buildings + construction queue. Right/side: resources,
+   troops, recruitment queue. Village name stays outside, full-width, above both. */
+.village-columns {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 992px) {
+  .village-columns {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    align-items: start;
+    gap: 1.5rem;
+  }
+}
+
+.village-column-main,
+.village-column-side {
+  min-width: 0;
+}
+
 .village-header {
   background: linear-gradient(135deg, #2c1810 0%, #4a2c1a 50%, #3a2214 100%);
   color: #f5deb3;
@@ -130,11 +169,31 @@ a.btn:active {
 
 .village-header h1 {
   color: #f5deb3;
-  margin: 0 0 0.1rem;
+  margin: 0;
   font-size: 1.6rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   text-shadow: 1px 2px 4px rgba(0, 0, 0, 0.6);
+}
+
+.village-header-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.1rem;
+}
+
+.village-map-link {
+  color: #c4a46b;
+  font-size: 0.82rem;
+  text-decoration: none;
+  border-bottom: 1px dotted #c4a46b;
+}
+
+.village-map-link:hover {
+  color: #f5deb3;
+  border-bottom-style: solid;
 }
 
 .village-coords {

@@ -1,0 +1,31 @@
+{% load i18n %}
+
+{% if construction_queue %}
+  <div class="construction-queue">
+    <h2>{% translate "Construction Queue" %} <span>({{ queue_size }}/{{ max_queue_size }})</span></h2>
+    <div class="construction-list">
+      {% for item in construction_queue %}
+        <div class="construction-item{% if item.is_active %} construction-item-active{% else %} construction-item-pending{% endif %}">
+          <span class="construction-position">{{ item.position }}</span>
+          <div class="construction-info">
+            <span class="construction-name">{{ item.name }}</span>
+            <span class="construction-levels">{% translate "Level" %} {{ item.current_level }} → {{ item.next_level }}</span>
+          </div>
+          {% if item.is_active %}
+            <div class="construction-progress-wrapper">
+              <div class="construction-progress-fill"></div>
+            </div>
+            <span class="construction-timer"
+                  data-finish="{{ item.finish_time_iso }}"
+                  data-total="{{ item.total_seconds }}"
+                  data-done-label="{% translate 'Done!' %}">—</span>
+          {% else %}
+            <span class="construction-timer-pending">{% translate "Waiting…" %}</span>
+          {% endif %}
+          <a class="construction-cancel"
+             href="{% url 'village:cancel_upgrade' village.world.id village.id item.queue_item_id %}">{% translate "Cancel" %}</a>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+{% endif %}

@@ -1,0 +1,9 @@
+{% load i18n %}
+
+<div class="village-header">
+  <div class="village-header-title-row">
+    <h1>{{ village.name }}</h1>
+    <a class="village-map-link" href="{% url 'world:map' village.world.id %}">{% translate "View on map" %}</a>
+  </div>
+  <span class="village-coords">({{ village.x }}|{{ village.y }})</span>
+</div>
