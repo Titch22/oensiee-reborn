@@ -111,16 +111,24 @@ def _format_army(army: dict[str, int] | None) -> list[dict[str, Any]] | None:
 
 
 def _report_entry(report: CombatReport, village: Village) -> dict[str, Any]:
+    direction = "sent" if report.origin_village_id == village.id else "received"
+
+    # A totally-wiped-out attacker learns nothing about what defended the village — no
+    # scouting report for a failed attack, so hide the defender's remaining army entirely
+    # (not even a "0 troops" reveal) from the attacker's own view of this report.
+    attacker_wiped = report.movement_type == "attack" and not any((report.remaining_attacker or {}).values())
+    hide_defender_info = direction == "sent" and attacker_wiped
+
     return {
         "id": report.id,
         "movement_type": report.movement_type,
-        "direction": "sent" if report.origin_village_id == village.id else "received",
+        "direction": direction,
         "origin_name": report.origin_village.name,
         "destination_name": report.destination_village.name,
         "arrival_time": report.arrival_time,
         "units_sent": _format_army(report.units_sent),
         "remaining_attacker": _format_army(report.remaining_attacker),
-        "remaining_defender": _format_army(report.remaining_defender),
+        "remaining_defender": None if hide_defender_info else _format_army(report.remaining_defender),
         "wood": report.wood,
         "clay": report.clay,
         "iron": report.iron,

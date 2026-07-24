@@ -75,19 +75,21 @@
                     {% endfor %}
                   </div>
                 </div>
-                <div class="report-army">
-                  <h3>{% translate "Defender remaining" %}</h3>
-                  <div class="report-unit-list">
-                    {% for unit in report.remaining_defender %}
-                      <span class="report-unit">
-                        {% if unit.image %}<img class="unit-icon" src="{{ unit.image }}" alt="">{% endif %}
-                        {{ unit.quantity }}&times;{{ unit.name }}
-                      </span>
-                    {% empty %}
-                      <span class="report-unit-empty">{% translate "None" %}</span>
-                    {% endfor %}
+                {% if report.remaining_defender is not None %}
+                  <div class="report-army">
+                    <h3>{% translate "Defender remaining" %}</h3>
+                    <div class="report-unit-list">
+                      {% for unit in report.remaining_defender %}
+                        <span class="report-unit">
+                          {% if unit.image %}<img class="unit-icon" src="{{ unit.image }}" alt="">{% endif %}
+                          {{ unit.quantity }}&times;{{ unit.name }}
+                        </span>
+                      {% empty %}
+                        <span class="report-unit-empty">{% translate "None" %}</span>
+                      {% endfor %}
+                    </div>
                   </div>
-                </div>
+                {% endif %}
               {% endif %}
             </div>
           </div>
