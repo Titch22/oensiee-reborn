@@ -879,6 +879,9 @@ class BaseRecruitmentBuilding:
         wood/clay/iron and remaining population capacity. Assumes this row alone consumes
         the resources — if the player maxes out several rows at once and submits them
         together, later rows may still fail (same simplification as most TW-likes)."""
+        if self.current_level <= 0:
+            return 0
+
         unit = UNIT_PARAMETERS.get(unit_type)
         if unit is None:
             return 0
@@ -903,9 +906,12 @@ class BaseRecruitmentBuilding:
         """Check whether `quantity` of `unit_type` can be queued for training here.
 
         Returns (True, "") on success, or (False, reason_key) on failure.
-        Reason keys: invalid_quantity | unknown_unit | queue_full | not_enough_wood |
-                     not_enough_clay | not_enough_iron | not_enough_population
+        Reason keys: building_not_built | invalid_quantity | unknown_unit | queue_full |
+                     not_enough_wood | not_enough_clay | not_enough_iron | not_enough_population
         """
+        if self.current_level <= 0:
+            return False, "building_not_built"
+
         if quantity <= 0:
             return False, "invalid_quantity"
 

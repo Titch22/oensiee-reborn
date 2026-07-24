@@ -189,7 +189,10 @@ class BuildingDetailView(TemplateView, VillageMixin):
         context["misc_infos"] = building.misc_infos()
 
         recruitable_units = []
+        recruit_hint = None
         if isinstance(building, BaseRecruitmentBuilding):
+            if building.current_level <= 0:
+                recruit_hint = _("This building must be built before you can recruit troops here.")
             for unit_type in building.get_recruitable_units():
                 unit = UNIT_PARAMETERS[unit_type]
                 recruitable_units.append(
@@ -205,6 +208,7 @@ class BuildingDetailView(TemplateView, VillageMixin):
                     },
                 )
         context["recruitable_units"] = recruitable_units
+        context["recruit_hint"] = recruit_hint
         context["population_remaining"] = max(0, context["farm_capacity"] - context["current_population"])
         return context
 
@@ -275,6 +279,7 @@ cancel_queue_item_view = CancelQueueItemView.as_view()
 
 
 _RECRUIT_ERRORS = {
+    "building_not_built": _("Build this building first."),
     "invalid_quantity": _("Enter a quantity greater than zero."),
     "unknown_unit": _("Unknown unit type."),
     "queue_full": _("The recruitment queue is full."),

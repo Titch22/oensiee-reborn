@@ -599,6 +599,22 @@ a.btn:active {
   font-size: 0.78rem;
 }
 
+.recruit-hint {
+  color: #b22222;
+  background: rgba(178, 34, 34, 0.08);
+  border: 1px solid rgba(178, 34, 34, 0.3);
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.85rem;
+  margin-bottom: 0.75rem;
+}
+
+.recruit-quantity-input:disabled,
+.recruit-max-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* Troops panel (current stock + training queue) */
 .troops-section {
   margin-bottom: 1.25rem;

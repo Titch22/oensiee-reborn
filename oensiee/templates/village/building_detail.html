@@ -65,6 +65,9 @@
   {% if recruitable_units %}
     <div class="recruit-section">
       <h2>{% translate "Recruit Troops" %}</h2>
+      {% if recruit_hint %}
+        <p class="recruit-hint">{{ recruit_hint }}</p>
+      {% endif %}
       <form method="post"
             action="{% url 'village:recruit' village.world.id village.id building.building_type %}"
             class="recruit-form"
@@ -107,18 +110,22 @@
                          name="quantity_{{ unit.unit_type }}"
                          id="quantity_{{ unit.unit_type }}"
                          class="recruit-quantity-input"
-                         placeholder="0">
+                         placeholder="0"
+                         {% if recruit_hint %}disabled{% endif %}>
                   <button type="button"
                           class="recruit-max-button"
                           data-target="quantity_{{ unit.unit_type }}"
-                          data-max="{{ unit.max_quantity }}">{% translate "MAX" %}</button>
+                          data-max="{{ unit.max_quantity }}"
+                          {% if recruit_hint %}disabled{% endif %}>{% translate "MAX" %}</button>
                   <span class="recruit-max-hint">({{ unit.max_quantity }} {% translate "max" %})</span>
                 </td>
               </tr>
             {% endfor %}
           </tbody>
         </table>
-        <button type="submit" class="btn btn-sm btn-outline-secondary">{% translate "Recruit" %}</button>
+        <button type="submit"
+                class="btn btn-sm btn-outline-secondary"
+                {% if recruit_hint %}disabled{% endif %}>{% translate "Recruit" %}</button>
       </form>
     </div>
   {% endif %}

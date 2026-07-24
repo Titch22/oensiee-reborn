@@ -84,6 +84,15 @@ window.addEventListener('DOMContentLoaded', () => {
 
   function recomputeMax() {
     rows.forEach(entry => {
+      // Disabled rows (e.g. the building isn't built yet) always stay at 0 — resource
+      // math doesn't apply, and the server would reject a recruit here regardless.
+      if (entry.input.disabled) {
+        entry.input.max = 0;
+        if (entry.maxButton) entry.maxButton.dataset.max = 0;
+        if (entry.hint) entry.hint.textContent = '(0 max)';
+        return;
+      }
+
       let usedWood = 0;
       let usedClay = 0;
       let usedIron = 0;
