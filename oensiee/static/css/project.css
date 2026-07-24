@@ -549,6 +549,106 @@ a.btn:active {
   font-weight: 600;
 }
 
+/* Recruit troops form */
+.recruit-section {
+  margin-bottom: 1.25rem;
+}
+
+.recruit-section h2 {
+  color: #2c1810;
+  border-bottom: 2px solid #8b6914;
+  padding-bottom: 0.35rem;
+  margin-bottom: 0.75rem;
+}
+
+.recruit-table tbody td {
+  vertical-align: middle;
+}
+
+.recruit-quantity-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+.recruit-quantity-input {
+  width: 5.5rem;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid #c4a46b;
+  border-radius: 4px;
+}
+
+.recruit-max-button {
+  background: none;
+  border: 1px solid #8b6914;
+  border-radius: 4px;
+  color: #8b6914;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.2rem 0.5rem;
+  cursor: pointer;
+}
+
+.recruit-max-button:hover {
+  background: rgba(139, 105, 20, 0.1);
+}
+
+.recruit-max-hint {
+  color: #6c757d;
+  font-size: 0.78rem;
+}
+
+/* Troops panel (current stock + training queue) */
+.troops-section {
+  margin-bottom: 1.25rem;
+}
+
+.troops-section h2,
+.training-queue h2 {
+  color: #2c1810;
+  border-bottom: 2px solid #8b6914;
+  padding-bottom: 0.35rem;
+  margin-bottom: 0.75rem;
+}
+
+.troops-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.troop-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: rgba(139, 105, 20, 0.08);
+  border: 1px solid #c4a46b;
+  border-radius: 6px;
+  padding: 0.4rem 0.75rem;
+}
+
+.troop-name {
+  color: #2c1810;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.troop-count {
+  color: #8b6914;
+  font-weight: 700;
+}
+
+.training-queue {
+  margin-bottom: 1.25rem;
+}
+
+.training-building-name {
+  color: #8b6914;
+  font-size: 0.78rem;
+  font-weight: 400;
+}
+
 /*
  * __  __
  * |  \/  | __ _ _ __

@@ -7,7 +7,9 @@ from .models import ConstructionQueueItem
 from .models import Farm
 from .models import Headquarters
 from .models import IronMine
+from .models import RecruitmentQueueItem
 from .models import TimberCamp
+from .models import Troop
 from .models import Village
 from .models import Warehouse
 
@@ -107,4 +109,24 @@ class ConstructionQueueItemAdmin(admin.ModelAdmin):
         ("id", "queue", "building_type", "target_level", "queued_at", "finish_time"),
     )
     list_filter = list(pick_available_fields(ConstructionQueueItem, ("queue",)))
+    ordering = ("queued_at", "id")
+
+
+@admin.register(Troop)
+class TroopAdmin(admin.ModelAdmin):
+    list_display = pick_available_fields(
+        Troop,
+        ("id", "village", "unit_type", "count"),
+    )
+    list_filter = list(pick_available_fields(Troop, ("village", "unit_type")))
+    ordering = ("village", "unit_type")
+
+
+@admin.register(RecruitmentQueueItem)
+class RecruitmentQueueItemAdmin(admin.ModelAdmin):
+    list_display = pick_available_fields(
+        RecruitmentQueueItem,
+        ("id", "queue", "unit_type", "quantity", "completed", "queued_at", "next_completion_time"),
+    )
+    list_filter = list(pick_available_fields(RecruitmentQueueItem, ("queue",)))
     ordering = ("queued_at", "id")

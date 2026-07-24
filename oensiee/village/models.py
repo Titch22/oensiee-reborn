@@ -11,12 +11,14 @@ from oensiee.village.helpers import get_display_link
 from oensiee.village.helpers import get_display_text
 from oensiee.world.fixtures.buildings import BUILDING_PARAMETERS
 from oensiee.world.fixtures.buildings import BuildingParameters
+from oensiee.world.fixtures.units import UNIT_PARAMETERS
 
 import logging
 
 logger = logging.getLogger(__name__)
 
 MAX_CONSTRUCTION_QUEUE_SIZE = 5
+MAX_RECRUITMENT_QUEUE_SIZE = 5
 
 BUILDING_NAMES = {
     "headquarters": _("Headquarters"),
@@ -38,6 +40,27 @@ BUILDING_NAMES = {
     "first_church": _("First Church"),
     "workshop": _("Workshop"),
     "statue": _("Statue"),
+}
+
+UNIT_NAMES = {
+    "spear_fighter": _("Spear Fighter"),
+    "swordsman": _("Swordsman"),
+    "axeman": _("Axeman"),
+    "archer": _("Archer"),
+    "scout": _("Scout"),
+    "light_cavalry": _("Light Cavalry"),
+    "mounted_archer": _("Mounted Archer"),
+    "heavy_cavalry": _("Heavy Cavalry"),
+    "paladin": _("Paladin"),
+    "ram": _("Ram"),
+    "catapult": _("Catapult"),
+    "nobleman": _("Nobleman"),
+    "militia": _("Militia"),
+}
+
+# Which units each recruitment building can train. Extend as Stable/Workshop get built.
+RECRUITABLE_UNITS = {
+    "barracks": ["spear_fighter", "swordsman", "axeman", "archer"],
 }
 
 
@@ -70,6 +93,7 @@ class VillageManager(models.Manager):
             building.objects.create(village=created_village)
 
         ConstructionQueue.objects.create(village=created_village)
+        RecruitmentQueue.objects.create(village=created_village, building_type="barracks")
 
         return created_village
 
@@ -143,12 +167,33 @@ class Village(models.Model):
         return None
 
     def get_population(self) -> int:
-        """Sum of population upkeep across all buildings at their current level."""
+        """Sum of population upkeep across all buildings and troops, counting what's already
+        built/trained *plus* what's currently queued — a building's queued upgrades (via
+        get_queued_level()), and a recruitment batch's not-yet-trained units. This matches how
+        resources are already reserved immediately when something is queued (do_upgrade()/
+        do_recruit() deduct wood/clay/iron upfront) — population needs to be reserved the same
+        way, otherwise a player could queue more upgrades/troops than Farm capacity allows.
+        """
         total = 0
         for building in self.get_buildings().values():
-            if building.current_level > 0:
+            planned_level = building.get_queued_level()
+            if planned_level > 0:
                 params = building.get_parameters()
-                total += int(params.pop * (params.pop_factor ** (building.current_level - 1)))
+                total += int(params.pop * (params.pop_factor ** (planned_level - 1)))
+
+        planned_unit_counts: dict[str, int] = {}
+        for troop in self.troops.filter(count__gt=0):
+            planned_unit_counts[troop.unit_type] = planned_unit_counts.get(troop.unit_type, 0) + troop.count
+        for queue in self.recruitment_queues.all():
+            for item in queue.items.all():
+                remaining = item.quantity - item.completed
+                planned_unit_counts[item.unit_type] = planned_unit_counts.get(item.unit_type, 0) + remaining
+
+        for unit_type, count in planned_unit_counts.items():
+            unit = UNIT_PARAMETERS.get(unit_type)
+            if unit:
+                total += unit.pop * count
+
         return total
 
     def get_production_rates(self) -> dict[str, int]:
@@ -281,6 +326,93 @@ class ConstructionQueueItem(models.Model):
 
     def __str__(self):
         return f"{self.building_type} -> lvl {self.target_level} in {self.queue.village.name}"
+
+
+class Troop(models.Model):
+    """Stock of one unit type currently trained and stationed in a village.
+
+    Not pre-created for every unit type like buildings are — created lazily (get_or_create)
+    the first time a batch completes for a given (village, unit_type) pair.
+    """
+
+    id = models.AutoField(primary_key=True)
+    village = models.ForeignKey(
+        Village,
+        on_delete=models.CASCADE,
+        related_name="troops",
+    )
+    unit_type = models.CharField(max_length=100)
+    count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        unique_together = ("village", "unit_type")
+
+    def __str__(self):
+        return f"{self.count}x {self.unit_type} in {self.village.name}"
+
+
+class RecruitmentQueue(models.Model):
+    """Permanent, one-per-(village, building) container for RecruitmentQueueItem rows.
+
+    Unlike ConstructionQueue (one per village), each recruitment building gets its own
+    queue, so e.g. Barracks and Stable train troops in parallel, independently of each other.
+    """
+
+    id = models.AutoField(primary_key=True)
+    village = models.ForeignKey(
+        Village,
+        on_delete=models.CASCADE,
+        related_name="recruitment_queues",
+    )
+    building_type = models.CharField(max_length=100)
+
+    class Meta:
+        unique_together = ("village", "building_type")
+
+    def __str__(self):
+        return f"{self.building_type} recruitment queue for {self.village.name}"
+
+    def start_next_queued_item(self) -> None:
+        """Start the next pending recruitment batch in this queue, if none is active."""
+        if self.items.filter(next_completion_time__isnull=False).exists():
+            return
+
+        next_item = self.items.filter(next_completion_time__isnull=True).first()
+        if next_item is None:
+            return
+
+        building = self.village.get_building_by_type(self.building_type)
+        if building is None:
+            next_item.delete()
+            return
+
+        building.start_queued_recruitment(next_item)
+
+
+class RecruitmentQueueItem(models.Model):
+    """One training order: `quantity` of `unit_type`, completing one unit at a time."""
+
+    id = models.AutoField(primary_key=True)
+    queue = models.ForeignKey(
+        RecruitmentQueue,
+        on_delete=models.CASCADE,
+        related_name="items",
+    )
+    unit_type = models.CharField(max_length=100)
+    quantity = models.PositiveIntegerField()
+    completed = models.PositiveIntegerField(default=0)
+    queued_at = models.DateTimeField(auto_now_add=True)
+    # Set only once this item is the active one being trained (its turn came up).
+    next_completion_time = models.DateTimeField(null=True, blank=True)
+    # Celery AsyncResult id for the scheduled completion of the *current* unit within
+    # this batch, so it can be revoked if this item is cancelled while active.
+    celery_task_id = models.CharField(max_length=255, null=True, blank=True)
+
+    class Meta:
+        ordering = ["queued_at", "id"]
+
+    def __str__(self):
+        return f"{self.completed}/{self.quantity} {self.unit_type} in {self.queue.village.name}"
 
 
 class BaseBuildingManager(models.Manager):
@@ -721,13 +853,137 @@ class Warehouse(BaseBuilding):
 
 
 class BaseRecruitmentBuilding:
-    """Shared base for recruitment buildings (Barracks, Stable, Workshop).
+    """Shared base for recruitment buildings (Barracks, Stable, Workshop)."""
 
-    Currently just a marker/extension point — there's no Unit/Troop model or
-    recruitment queue yet to compute training speed, unit costs, etc. against.
-    Add shared recruitment utilities here once that system exists, the same way
-    BaseProductionBuilding centralizes production math for TimberCamp/ClayPit/IronMine.
-    """
+    def get_training_time(self, unit_type: str, at_level: int | None = None) -> timedelta:
+        """Duration to train a single unit of `unit_type`, scaled by world speed and this
+        building's own level — each level beyond 1 gives a 5% training-time reduction.
+        Unlike construction (boosted by HQ level), recruitment is boosted by the training
+        building's own level.
+        """
+        unit = UNIT_PARAMETERS[unit_type]
+        speed = self.village.world.speed_multiplier or 1
+        level = self.current_level if at_level is None else at_level
+        level_bonus = 1 + 0.05 * (level - 1) if level > 0 else 1
+        return unit.base_recruit_time / (speed * level_bonus)
+
+    def get_recruitment_queue(self) -> "RecruitmentQueue":
+        return self.village.recruitment_queues.get(building_type=self.building_type)
+
+    def get_recruitable_units(self) -> list[str]:
+        """Unit type slugs this building can train."""
+        return RECRUITABLE_UNITS.get(self.building_type, [])
+
+    def get_max_recruitable(self, unit_type: str) -> int:
+        """How many of `unit_type` could be queued right now, given the village's current
+        wood/clay/iron and remaining population capacity. Assumes this row alone consumes
+        the resources — if the player maxes out several rows at once and submits them
+        together, later rows may still fail (same simplification as most TW-likes)."""
+        unit = UNIT_PARAMETERS.get(unit_type)
+        if unit is None:
+            return 0
+
+        village = self.village
+        limits = []
+        if unit.wood > 0:
+            limits.append(int(village.wood // unit.wood))
+        if unit.clay > 0:
+            limits.append(int(village.clay // unit.clay))
+        if unit.iron > 0:
+            limits.append(int(village.iron // unit.iron))
+        if unit.pop > 0:
+            farm = village.get_building_by_type("farm")
+            farm_capacity = farm.get_capacity() if farm else 0
+            remaining_pop = max(0, farm_capacity - village.get_population())
+            limits.append(int(remaining_pop // unit.pop))
+
+        return min(limits) if limits else 0
+
+    def can_recruit(self, unit_type: str, quantity: int) -> tuple[bool, str]:
+        """Check whether `quantity` of `unit_type` can be queued for training here.
+
+        Returns (True, "") on success, or (False, reason_key) on failure.
+        Reason keys: invalid_quantity | unknown_unit | queue_full | not_enough_wood |
+                     not_enough_clay | not_enough_iron | not_enough_population
+        """
+        if quantity <= 0:
+            return False, "invalid_quantity"
+
+        unit = UNIT_PARAMETERS.get(unit_type)
+        if unit is None:
+            return False, "unknown_unit"
+
+        village = self.village
+
+        if self.get_recruitment_queue().items.count() >= MAX_RECRUITMENT_QUEUE_SIZE:
+            return False, "queue_full"
+
+        wood_cost = int(unit.wood * quantity)
+        clay_cost = int(unit.clay * quantity)
+        iron_cost = int(unit.iron * quantity)
+        pop_cost = int(unit.pop * quantity)
+
+        if village.wood < wood_cost:
+            return False, "not_enough_wood"
+        if village.clay < clay_cost:
+            return False, "not_enough_clay"
+        if village.iron < iron_cost:
+            return False, "not_enough_iron"
+
+        farm = village.get_building_by_type("farm")
+        farm_capacity = farm.get_capacity() if farm else 0
+        if village.get_population() + pop_cost > farm_capacity:
+            return False, "not_enough_population"
+
+        return True, ""
+
+    def do_recruit(self, unit_type: str, quantity: int) -> None:
+        """Deduct resources and enqueue `quantity` of `unit_type` for training here.
+
+        Caller must verify can_recruit() first. Starts immediately if this building's own
+        queue is otherwise idle, otherwise waits its turn — processed one unit at a time,
+        one queue item per batch order (queue capped at MAX_RECRUITMENT_QUEUE_SIZE).
+        """
+        unit = UNIT_PARAMETERS[unit_type]
+
+        Village.objects.filter(id=self.village.id).update(
+            wood=models.F("wood") - int(unit.wood * quantity),
+            clay=models.F("clay") - int(unit.clay * quantity),
+            iron=models.F("iron") - int(unit.iron * quantity),
+        )
+
+        queue = self.get_recruitment_queue()
+        RecruitmentQueueItem.objects.create(
+            queue=queue,
+            unit_type=unit_type,
+            quantity=quantity,
+        )
+
+        queue.start_next_queued_item()
+
+    def start_queued_recruitment(self, queue_item: "RecruitmentQueueItem") -> None:
+        """Schedule the Celery completion of the *next single unit* in this batch.
+
+        Called once the item reaches the head of this building's recruitment queue, and
+        again after each unit in the batch completes, until completed == quantity. Uses
+        filter().update() rather than queue_item.save() so a concurrent cancel degrades
+        to a no-op instead of crashing.
+        """
+        from oensiee.village.tasks import complete_unit_training  # lazy to avoid circular import
+
+        finish_time = timezone.now() + self.get_training_time(queue_item.unit_type)
+
+        updated = RecruitmentQueueItem.objects.filter(id=queue_item.id).update(
+            next_completion_time=finish_time,
+        )
+        if not updated:
+            return
+
+        result = complete_unit_training.apply_async(
+            args=[self.__class__.__name__, self.id, queue_item.id, queue_item.completed],
+            eta=finish_time,
+        )
+        RecruitmentQueueItem.objects.filter(id=queue_item.id).update(celery_task_id=result.id)
 
 
 class Barracks(BaseRecruitmentBuilding, BaseBuilding):

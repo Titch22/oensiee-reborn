@@ -2,6 +2,7 @@ from django.urls import path
 
 from .views import building_detail_view
 from .views import cancel_queue_item_view
+from .views import recruit_troops_view
 from .views import upgrade_building_view
 from .views import village_detail_view
 from .views import village_list
@@ -24,5 +25,10 @@ urlpatterns = [
         "<str:world_id>/<str:village_id>/building/<str:building_type>/",
         view=building_detail_view,
         name="building_detail",
+    ),
+    path(
+        "<str:world_id>/<str:village_id>/recruit/<str:building_type>/",
+        view=recruit_troops_view,
+        name="recruit",
     ),
 ]

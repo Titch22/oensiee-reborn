@@ -52,3 +52,74 @@ window.addEventListener('DOMContentLoaded', () => {
   tick();
   setInterval(tick, 1000);
 });
+
+/* Recruit form: each row's MAX is recomputed live as the user fills in the form, based on
+   the village's resources/population as of page load (not live-updated) minus whatever is
+   already entered in the OTHER rows — so maxing out several units in turn correctly divides
+   up the shared resources instead of every row assuming it has all of them to itself. */
+window.addEventListener('DOMContentLoaded', () => {
+  const form = document.querySelector('.recruit-form');
+  if (!form) return;
+
+  const wood = parseFloat(form.dataset.wood);
+  const clay = parseFloat(form.dataset.clay);
+  const iron = parseFloat(form.dataset.iron);
+  const populationRemaining = parseFloat(form.dataset.populationRemaining);
+
+  const rows = Array.from(form.querySelectorAll('.recruit-row')).map(row => ({
+    row,
+    woodCost: parseFloat(row.dataset.woodCost) || 0,
+    clayCost: parseFloat(row.dataset.clayCost) || 0,
+    ironCost: parseFloat(row.dataset.ironCost) || 0,
+    popCost: parseFloat(row.dataset.popCost) || 0,
+    input: row.querySelector('.recruit-quantity-input'),
+    maxButton: row.querySelector('.recruit-max-button'),
+    hint: row.querySelector('.recruit-max-hint'),
+  }));
+
+  function quantityOf(entry) {
+    const value = parseInt(entry.input.value, 10);
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  }
+
+  function recomputeMax() {
+    rows.forEach(entry => {
+      let usedWood = 0;
+      let usedClay = 0;
+      let usedIron = 0;
+      let usedPop = 0;
+      rows.forEach(other => {
+        if (other === entry) return;
+        const qty = quantityOf(other);
+        usedWood += other.woodCost * qty;
+        usedClay += other.clayCost * qty;
+        usedIron += other.ironCost * qty;
+        usedPop += other.popCost * qty;
+      });
+
+      const limits = [];
+      if (entry.woodCost > 0) limits.push(Math.floor((wood - usedWood) / entry.woodCost));
+      if (entry.clayCost > 0) limits.push(Math.floor((clay - usedClay) / entry.clayCost));
+      if (entry.ironCost > 0) limits.push(Math.floor((iron - usedIron) / entry.ironCost));
+      if (entry.popCost > 0) limits.push(Math.floor((populationRemaining - usedPop) / entry.popCost));
+
+      const max = Math.max(0, limits.length ? Math.min(...limits) : 0);
+
+      entry.input.max = max;
+      if (entry.maxButton) entry.maxButton.dataset.max = max;
+      if (entry.hint) entry.hint.textContent = `(${max} max)`;
+    });
+  }
+
+  rows.forEach(entry => {
+    entry.input.addEventListener('input', recomputeMax);
+    if (entry.maxButton) {
+      entry.maxButton.addEventListener('click', () => {
+        entry.input.value = entry.maxButton.dataset.max;
+        recomputeMax();
+      });
+    }
+  });
+
+  recomputeMax();
+});
