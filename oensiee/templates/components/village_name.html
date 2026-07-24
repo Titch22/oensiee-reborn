@@ -1,9 +1,43 @@
-{% load i18n %}
+{% load i18n oensiee_tags %}
 
 <div class="village-header">
-  <div class="village-header-title-row">
-    <h1>{{ village.name }}</h1>
-    <a class="village-map-link" href="{% url 'world:map' village.world.id %}">{% translate "View on map" %}</a>
+  <div class="village-identity">
+    <h1><span class="village-icon">🏰</span>{{ village.name }}</h1>
+    <span class="village-coords-badge">📍 {{ village.x }}|{{ village.y }}</span>
+    <a class="village-map-link" href="{% url 'world:map' village.world.id %}">🗺️ {% translate "View on map" %}</a>
   </div>
-  <span class="village-coords">({{ village.x }}|{{ village.y }})</span>
+
+  <div class="resource-bar">
+    <div class="resource-item resource-bar-wood">
+      <div class="resource-label"><span class="resource-icon">🪵</span>{% translate "Wood" %}</div>
+      <div class="resource-value">{{ village.wood|floatformat:0 }} / {{ warehouse_capacity }}</div>
+      <div class="resource-rate">+{{ production_rates.wood|floatformat:0 }}/{% translate "h" %}</div>
+      <div class="progress" style="height:3px;">
+        <div class="progress-bar" role="progressbar" style="width:{{ village.wood|percentage:warehouse_capacity }}%"></div>
+      </div>
+    </div>
+    <div class="resource-item resource-bar-clay">
+      <div class="resource-label"><span class="resource-icon">🏺</span>{% translate "Clay" %}</div>
+      <div class="resource-value">{{ village.clay|floatformat:0 }} / {{ warehouse_capacity }}</div>
+      <div class="resource-rate">+{{ production_rates.clay|floatformat:0 }}/{% translate "h" %}</div>
+      <div class="progress" style="height:3px;">
+        <div class="progress-bar" role="progressbar" style="width:{{ village.clay|percentage:warehouse_capacity }}%"></div>
+      </div>
+    </div>
+    <div class="resource-item resource-bar-iron">
+      <div class="resource-label"><span class="resource-icon">⚙</span>{% translate "Iron" %}</div>
+      <div class="resource-value">{{ village.iron|floatformat:0 }} / {{ warehouse_capacity }}</div>
+      <div class="resource-rate">+{{ production_rates.iron|floatformat:0 }}/{% translate "h" %}</div>
+      <div class="progress" style="height:3px;">
+        <div class="progress-bar" role="progressbar" style="width:{{ village.iron|percentage:warehouse_capacity }}%"></div>
+      </div>
+    </div>
+    <div class="resource-item resource-bar-pop">
+      <div class="resource-label"><span class="resource-icon">👥</span>{% translate "Population" %}</div>
+      <div class="resource-value">{{ current_population }} / {{ farm_capacity }}</div>
+      <div class="progress" style="height:3px;">
+        <div class="progress-bar" role="progressbar" style="width:{{ current_population|percentage:farm_capacity }}%"></div>
+      </div>
+    </div>
+  </div>
 </div>
