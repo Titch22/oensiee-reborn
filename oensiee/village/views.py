@@ -28,6 +28,7 @@ from .models import BaseRecruitmentBuilding
 from .models import CombatReport
 from .models import StationedTroop
 from .models import Village
+from .models import _army_haul_capacity
 from .models import _create_movement
 
 
@@ -110,6 +111,9 @@ def _report_entry(report: CombatReport, village: Village) -> dict[str, Any]:
         "units_sent": _format_army(report.units_sent),
         "remaining_attacker": _format_army(report.remaining_attacker),
         "remaining_defender": _format_army(report.remaining_defender),
+        "wood": report.wood,
+        "clay": report.clay,
+        "iron": report.iron,
     }
 
 
@@ -167,6 +171,7 @@ class VillageMixin(LoginRequiredMixin, ContextMixin):
                 "name": str(UNIT_NAMES.get(troop.unit_type, troop.unit_type)),
                 "image": _unit_image_url(troop.unit_type),
                 "count": troop.count,
+                "haul": UNIT_PARAMETERS[troop.unit_type].haul,
             }
             for troop in village.troops.filter(count__gt=0).order_by("unit_type")
         ]
@@ -562,7 +567,30 @@ class SendTroopsView(View, VillageMixin):
             messages.error(request, _("Select at least one unit to send."))
             return self._redirect(village)
 
-        village.send_troops(destination, movement_type, quantities)
+        wood = clay = iron = 0.0
+        if movement_type == "support":
+            try:
+                wood = max(0.0, float(request.POST.get("wood", "") or 0))
+                clay = max(0.0, float(request.POST.get("clay", "") or 0))
+                iron = max(0.0, float(request.POST.get("iron", "") or 0))
+            except ValueError:
+                messages.error(request, _("Enter valid resource amounts."))
+                return self._redirect(village)
+
+            if wood > village.wood or clay > village.clay or iron > village.iron:
+                messages.error(request, _("Not enough resources in the village."))
+                return self._redirect(village)
+
+            capacity = _army_haul_capacity(quantities)
+            if wood + clay + iron > capacity:
+                messages.error(
+                    request,
+                    _("The selected troops can't carry that many resources (capacity: %(capacity)d).")
+                    % {"capacity": capacity},
+                )
+                return self._redirect(village)
+
+        village.send_troops(destination, movement_type, quantities, wood=wood, clay=clay, iron=iron)
         messages.success(request, _("Troops sent."))
         return self._redirect(village)
 

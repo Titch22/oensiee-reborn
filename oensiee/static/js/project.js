@@ -132,3 +132,52 @@ window.addEventListener('DOMContentLoaded', () => {
 
   recomputeMax();
 });
+
+/* Send-troops form: the "carry capacity" (Σ haul × quantity, from the selected troops) is
+   recomputed live as quantities change, capping the wood/clay/iron gift inputs — same
+   live-recompute idea as the recruit form's MAX button above, just keyed on haul instead of
+   resource cost. Resource inputs are also only relevant for a "support" movement, so they're
+   hidden whenever "attack" is selected. */
+window.addEventListener('DOMContentLoaded', () => {
+  const form = document.querySelector('.send-troops-form');
+  if (!form) return;
+
+  const wood = parseFloat(form.dataset.wood) || 0;
+  const clay = parseFloat(form.dataset.clay) || 0;
+  const iron = parseFloat(form.dataset.iron) || 0;
+
+  const rows = Array.from(form.querySelectorAll('.send-troops-row')).map(row => ({
+    haul: parseFloat(row.dataset.haul) || 0,
+    input: row.querySelector('.send-troops-quantity-input'),
+  }));
+
+  const resourcesSection = form.querySelector('.send-troops-resources');
+  const capacityValue = form.querySelector('#send-troops-capacity-value');
+  const resourceInputs = Array.from(form.querySelectorAll('.send-troops-resource-input'));
+  const typeRadios = Array.from(form.querySelectorAll('input[name="movement_type"]'));
+
+  function currentQuantity(entry) {
+    const value = parseInt(entry.input.value, 10);
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  }
+
+  function recomputeCapacity() {
+    const capacity = rows.reduce((total, entry) => total + entry.haul * currentQuantity(entry), 0);
+    if (capacityValue) capacityValue.textContent = Math.floor(capacity);
+    resourceInputs.forEach(input => {
+      const available = { wood, clay, iron }[input.name] ?? 0;
+      input.max = Math.floor(Math.min(capacity, available));
+    });
+  }
+
+  function updateVisibility() {
+    const isSupport = typeRadios.some(radio => radio.checked && radio.value === 'support');
+    if (resourcesSection) resourcesSection.style.display = isSupport ? '' : 'none';
+  }
+
+  rows.forEach(entry => entry.input.addEventListener('input', recomputeCapacity));
+  typeRadios.forEach(radio => radio.addEventListener('change', updateVisibility));
+
+  recomputeCapacity();
+  updateVisibility();
+});

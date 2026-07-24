@@ -45,6 +45,21 @@
                 </div>
               </div>
 
+              <div class="report-army">
+                <h3>
+                  {% if report.movement_type == "attack" %}{% translate "Resources looted" %}{% else %}{% translate "Resources delivered" %}{% endif %}
+                </h3>
+                {% if report.wood or report.clay or report.iron %}
+                  <div class="report-unit-list">
+                    <span class="report-unit">🪵 {{ report.wood|floatformat:0 }}</span>
+                    <span class="report-unit">🏺 {{ report.clay|floatformat:0 }}</span>
+                    <span class="report-unit">⚙ {{ report.iron|floatformat:0 }}</span>
+                  </div>
+                {% else %}
+                  <span class="report-unit-empty">{% translate "None" %}</span>
+                {% endif %}
+              </div>
+
               {% if report.movement_type == "attack" %}
                 <div class="report-army">
                   <h3>{% translate "Attacker remaining" %}</h3>

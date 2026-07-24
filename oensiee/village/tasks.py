@@ -143,6 +143,8 @@ def resolve_troop_movement(self, movement_id: int) -> None:
     from oensiee.village.models import StationedTroop
     from oensiee.village.models import Troop
     from oensiee.village.models import TroopMovement
+    from oensiee.village.models import Village
+    from oensiee.village.models import _army_haul_capacity  # lazy to avoid circular import
     from oensiee.village.models import _create_movement  # lazy to avoid circular import
 
     updated = TroopMovement.objects.filter(id=movement_id, resolved=False).update(resolved=True)
@@ -171,12 +173,22 @@ def resolve_troop_movement(self, movement_id: int) -> None:
                 count=models.F("count") + quantity,
             )
 
+        if movement.wood or movement.clay or movement.iron:
+            Village.objects.filter(id=movement.destination_village_id).update(
+                wood=models.F("wood") + movement.wood,
+                clay=models.F("clay") + movement.clay,
+                iron=models.F("iron") + movement.iron,
+            )
+
         CombatReport.objects.create(
             origin_village=movement.origin_village,
             destination_village=movement.destination_village,
             movement_type="support",
             arrival_time=movement.arrival_time,
             units_sent=quantities,
+            wood=movement.wood,
+            clay=movement.clay,
+            iron=movement.iron,
         )
 
     elif movement.movement_type == "return":
@@ -186,6 +198,13 @@ def resolve_troop_movement(self, movement_id: int) -> None:
                 unit_type=unit_type,
             )
             Troop.objects.filter(id=troop.id).update(count=models.F("count") + quantity)
+
+        if movement.wood or movement.clay or movement.iron:
+            Village.objects.filter(id=movement.destination_village_id).update(
+                wood=models.F("wood") + movement.wood,
+                clay=models.F("clay") + movement.clay,
+                iron=models.F("iron") + movement.iron,
+            )
 
     elif movement.movement_type == "attack":
         defender_village = movement.destination_village
@@ -202,6 +221,38 @@ def resolve_troop_movement(self, movement_id: int) -> None:
         # across the village's own troops vs. multiple StationedTroop sources.
         remaining_attacker, remaining_defender = resolve_combat(quantities, defender_army)
 
+        surviving = {unit_type: count for unit_type, count in remaining_attacker.items() if count > 0}
+
+        # A "win" (for looting purposes only) means the village had no defenders at all —
+        # a real, computable condition, since resolve_combat() can't yet determine an actual
+        # defeat. Loot is carried home by whoever survives, so it also requires troops left
+        # to carry it.
+        won = not defender_army
+        wood_looted = clay_looted = iron_looted = 0.0
+        if won and surviving:
+            capacity = _army_haul_capacity(surviving)
+            if capacity > 0:
+                share = capacity / 3
+                available = [defender_village.wood, defender_village.clay, defender_village.iron]
+                looted = [min(share, amount) for amount in available]
+                leftover = capacity - sum(looted)
+                # Hand any capacity a scarce resource couldn't fill to whichever resources
+                # still have more available, so a lopsided village doesn't waste haul space.
+                for i in range(3):
+                    if leftover <= 0:
+                        break
+                    extra = min(leftover, available[i] - looted[i])
+                    looted[i] += extra
+                    leftover -= extra
+                wood_looted, clay_looted, iron_looted = looted
+
+            if wood_looted or clay_looted or iron_looted:
+                Village.objects.filter(id=defender_village.id).update(
+                    wood=models.F("wood") - wood_looted,
+                    clay=models.F("clay") - clay_looted,
+                    iron=models.F("iron") - iron_looted,
+                )
+
         CombatReport.objects.create(
             origin_village=movement.origin_village,
             destination_village=movement.destination_village,
@@ -210,9 +261,11 @@ def resolve_troop_movement(self, movement_id: int) -> None:
             units_sent=quantities,
             remaining_attacker=remaining_attacker,
             remaining_defender=remaining_defender,
+            wood=wood_looted,
+            clay=clay_looted,
+            iron=iron_looted,
         )
 
-        surviving = {unit_type: count for unit_type, count in remaining_attacker.items() if count > 0}
         if surviving:
             _create_movement(
                 defender_village,
@@ -220,6 +273,9 @@ def resolve_troop_movement(self, movement_id: int) -> None:
                 "return",
                 surviving,
                 defender_village.world,
+                wood=wood_looted,
+                clay=clay_looted,
+                iron=iron_looted,
             )
 
     movement.delete()

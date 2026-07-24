@@ -323,21 +323,33 @@ class Village(models.Model):
         destination: "Village",
         movement_type: str,
         quantities: dict[str, int],
+        wood: float = 0,
+        clay: float = 0,
+        iron: float = 0,
     ) -> "TroopMovement":
-        """Dispatch `quantities` (unit_type -> count) from this village to `destination`.
+        """Dispatch `quantities` (unit_type -> count) from this village to `destination`,
+        optionally carrying a resource gift (support only — see SendTroopsView).
 
-        Only used for the initial dispatch (attack/support) — the sent units are deducted
-        from this village's Troop stock immediately, mirroring how do_upgrade()/do_recruit()
-        deduct resources upfront. Return legs (recalled support, surviving attackers) don't
-        touch a Troop row at their source since those units aren't stored anywhere except
-        inside the travelling TroopMovementUnit rows — see _create_movement().
+        Only used for the initial dispatch (attack/support) — the sent units (and any
+        resources) are deducted from this village's stock immediately, mirroring how
+        do_upgrade()/do_recruit() deduct resources upfront. Return legs (recalled support,
+        surviving attackers) don't touch a Troop row or resources at their source since
+        those aren't stored anywhere except inside the travelling TroopMovement(Unit) rows
+        — see _create_movement().
         """
         for unit_type, quantity in quantities.items():
             Troop.objects.filter(village=self, unit_type=unit_type).update(
                 count=models.F("count") - quantity,
             )
 
-        return _create_movement(self, destination, movement_type, quantities, self.world)
+        if wood or clay or iron:
+            Village.objects.filter(id=self.id).update(
+                wood=models.F("wood") - wood,
+                clay=models.F("clay") - clay,
+                iron=models.F("iron") - iron,
+            )
+
+        return _create_movement(self, destination, movement_type, quantities, self.world, wood=wood, clay=clay, iron=iron)
 
 
 class ConstructionQueue(models.Model):
@@ -494,6 +506,12 @@ class TroopMovement(models.Model):
     resolved = models.BooleanField(default=False)
     # Celery AsyncResult id for the scheduled arrival task.
     celery_task_id = models.CharField(max_length=255, null=True, blank=True)
+    # Resources this movement is physically carrying: a support's gift to the destination,
+    # or loot a "return" leg is bringing home after a winning attack. Zero on an attack's
+    # outbound leg and on a recalled support's return — see resolve_troop_movement().
+    wood = models.FloatField(default=0)
+    clay = models.FloatField(default=0)
+    iron = models.FloatField(default=0)
 
     class Meta:
         ordering = ["arrival_time", "id"]
@@ -582,12 +600,22 @@ class CombatReport(models.Model):
     # Attack-only — null for "support" reports.
     remaining_attacker = models.JSONField(null=True, blank=True)
     remaining_defender = models.JSONField(null=True, blank=True)
+    # Resources delivered (support) or looted (attack, 0 if not a win).
+    wood = models.FloatField(default=0)
+    clay = models.FloatField(default=0)
+    iron = models.FloatField(default=0)
 
     class Meta:
         ordering = ["-arrival_time", "-id"]
 
     def __str__(self):
         return f"{self.movement_type} report: {self.origin_village.name} -> {self.destination_village.name}"
+
+
+def _army_haul_capacity(quantities: dict[str, int]) -> int:
+    """Total resources a mixed army can carry — the sum of each unit's haul, not the
+    slowest-unit-applies-to-all rule used for speed."""
+    return sum(int(UNIT_PARAMETERS[unit_type].haul * quantity) for unit_type, quantity in quantities.items())
 
 
 def _movement_duration(quantities: dict[str, int], distance: float, world) -> timedelta:
@@ -606,6 +634,9 @@ def _create_movement(
     movement_type: str,
     quantities: dict[str, int],
     world,
+    wood: float = 0,
+    clay: float = 0,
+    iron: float = 0,
 ) -> TroopMovement:
     """Create a TroopMovement + its TroopMovementUnit rows and schedule its arrival.
 
@@ -623,6 +654,9 @@ def _create_movement(
         destination_village=destination,
         movement_type=movement_type,
         arrival_time=arrival_time,
+        wood=wood,
+        clay=clay,
+        iron=iron,
     )
     TroopMovementUnit.objects.bulk_create(
         [

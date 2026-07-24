@@ -740,6 +740,36 @@ a.btn:active {
   font-size: 0.9rem !important;
 }
 
+.send-troops-resources {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  margin: 1rem 0;
+}
+
+.send-troops-resources label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  color: #6b4c2a;
+}
+
+.send-troops-resources input[type="number"] {
+  width: 6rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid #c4a46b;
+  border-radius: 4px;
+}
+
+.send-troops-capacity {
+  color: #2c1810;
+  font-weight: 600;
+  font-size: 0.85rem;
+  margin: 0;
+}
+
 .send-troops-table th,
 .send-troops-table td {
   white-space: nowrap;
