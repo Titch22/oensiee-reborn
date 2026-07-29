@@ -6,7 +6,7 @@
 - smithy : unlock new units
 - Stable : cavalry units
 - workshop : rams and catapults
-- church : ?? won't do for now
+- church : grants bonus to attack when in range 
 - academy : nobles (later)
 - statue: recruit paladin (strong defensive unit)
 - market : trade with other players
