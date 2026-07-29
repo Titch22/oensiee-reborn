@@ -20,6 +20,7 @@
 - Moral (malus for offence when attacking a weaker village)
 - Improve battle reports (not enough details for now, add a dedicated per report page)
 - Cancel recruitments ( ? )
+- AI Villages
 
 
 ## UI 
