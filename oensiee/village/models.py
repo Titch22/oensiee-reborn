@@ -1,3 +1,4 @@
+import math
 import random
 from datetime import timedelta
 
@@ -9,6 +10,7 @@ from django.utils.translation import gettext_lazy as _
 from oensiee.village.helpers import format_timedelta
 from oensiee.village.helpers import get_display_link
 from oensiee.village.helpers import get_display_text
+from oensiee.village.utils import _create_movement
 from oensiee.world.fixtures.buildings import BUILDING_PARAMETERS
 from oensiee.world.fixtures.buildings import BuildingParameters
 from oensiee.world.fixtures.units import UNIT_PARAMETERS
@@ -181,6 +183,10 @@ class Village(models.Model):
         resources are already reserved immediately when something is queued (do_upgrade()/
         do_recruit() deduct wood/clay/iron upfront) — population needs to be reserved the same
         way, otherwise a player could queue more upgrades/troops than Farm capacity allows.
+
+        Troops always count against the population of the village they were trained in, even
+        while away attacking/supporting elsewhere or stationed in another village — they
+        haven't been "spent", they're still this village's soldiers, just not physically home.
         """
         total = 0
         for building in self.get_buildings().values():
@@ -196,6 +202,21 @@ class Village(models.Model):
             for item in queue.items.all():
                 remaining = item.quantity - item.completed
                 planned_unit_counts[item.unit_type] = planned_unit_counts.get(item.unit_type, 0) + remaining
+
+        # Away attacking/supporting (still counts against this village, not wherever it's
+        # headed) — "return" movements are excluded here since their origin_village is
+        # wherever the troops are travelling *from* (the battlefield, or the village they
+        # were stationed in), not their home; those are picked up below instead.
+        for movement in self.outgoing_movements.filter(resolved=False).exclude(movement_type="return").prefetch_related("units"):
+            for unit in movement.units.all():
+                planned_unit_counts[unit.unit_type] = planned_unit_counts.get(unit.unit_type, 0) + unit.quantity
+        # Returning home from an attack or a recalled support — destination_village is home.
+        for movement in self.incoming_movements.filter(resolved=False, movement_type="return").prefetch_related("units"):
+            for unit in movement.units.all():
+                planned_unit_counts[unit.unit_type] = planned_unit_counts.get(unit.unit_type, 0) + unit.quantity
+        # Stationed elsewhere as support — still this village's troops.
+        for stationed in self.troops_stationed_elsewhere.filter(count__gt=0):
+            planned_unit_counts[stationed.unit_type] = planned_unit_counts.get(stationed.unit_type, 0) + stationed.count
 
         for unit_type, count in planned_unit_counts.items():
             unit = UNIT_PARAMETERS.get(unit_type)
@@ -293,6 +314,43 @@ class Village(models.Model):
             self.start_next_queued_upgrade()
 
         return True, ""
+
+    def distance_to(self, other: "Village") -> float:
+        """Straight-line distance in tiles."""
+        return math.hypot(self.x - other.x, self.y - other.y)
+
+    def send_troops(
+        self,
+        destination: "Village",
+        movement_type: str,
+        quantities: dict[str, int],
+        wood: float = 0,
+        clay: float = 0,
+        iron: float = 0,
+    ) -> "TroopMovement":
+        """Dispatch `quantities` (unit_type -> count) from this village to `destination`,
+        optionally carrying a resource gift (support only — see SendTroopsView).
+
+        Only used for the initial dispatch (attack/support) — the sent units (and any
+        resources) are deducted from this village's stock immediately, mirroring how
+        do_upgrade()/do_recruit() deduct resources upfront. Return legs (recalled support,
+        surviving attackers) don't touch a Troop row or resources at their source since
+        those aren't stored anywhere except inside the travelling TroopMovement(Unit) rows
+        — see _create_movement().
+        """
+        for unit_type, quantity in quantities.items():
+            Troop.objects.filter(village=self, unit_type=unit_type).update(
+                count=models.F("count") - quantity,
+            )
+
+        if wood or clay or iron:
+            Village.objects.filter(id=self.id).update(
+                wood=models.F("wood") - wood,
+                clay=models.F("clay") - clay,
+                iron=models.F("iron") - iron,
+            )
+
+        return _create_movement(self, destination, movement_type, quantities, self.world, wood=wood, clay=clay, iron=iron)
 
 
 class ConstructionQueue(models.Model):
@@ -421,6 +479,138 @@ class RecruitmentQueueItem(models.Model):
 
     def __str__(self):
         return f"{self.completed}/{self.quantity} {self.unit_type} in {self.queue.village.name}"
+
+
+class TroopMovement(models.Model):
+    """A group of troops travelling between two villages, one leg at a time.
+
+    Not a per-village queue like ConstructionQueue/RecruitmentQueue — many movements can be
+    in flight for the same village simultaneously, each scheduling its own independent
+    Celery completion task (see _create_movement()), so there's no "next in queue" to advance.
+    """
+
+    id = models.AutoField(primary_key=True)
+    origin_village = models.ForeignKey(
+        Village,
+        on_delete=models.CASCADE,
+        related_name="outgoing_movements",
+    )
+    destination_village = models.ForeignKey(
+        Village,
+        on_delete=models.CASCADE,
+        related_name="incoming_movements",
+    )
+    # "attack" | "support" | "return"
+    movement_type = models.CharField(max_length=20)
+    departed_at = models.DateTimeField(auto_now_add=True)
+    arrival_time = models.DateTimeField()
+    resolved = models.BooleanField(default=False)
+    # Celery AsyncResult id for the scheduled arrival task.
+    celery_task_id = models.CharField(max_length=255, null=True, blank=True)
+    # Resources this movement is physically carrying: a support's gift to the destination,
+    # or loot a "return" leg is bringing home after a winning attack. Zero on an attack's
+    # outbound leg and on a recalled support's return — see resolve_troop_movement().
+    wood = models.FloatField(default=0)
+    clay = models.FloatField(default=0)
+    iron = models.FloatField(default=0)
+
+    class Meta:
+        ordering = ["arrival_time", "id"]
+
+    def __str__(self):
+        return f"{self.movement_type} {self.origin_village_id} -> {self.destination_village_id}"
+
+
+class TroopMovementUnit(models.Model):
+    """One unit-type/quantity line within a TroopMovement's travelling army."""
+
+    id = models.AutoField(primary_key=True)
+    movement = models.ForeignKey(
+        TroopMovement,
+        on_delete=models.CASCADE,
+        related_name="units",
+    )
+    unit_type = models.CharField(max_length=100)
+    quantity = models.PositiveIntegerField()
+
+    class Meta:
+        unique_together = ("movement", "unit_type")
+
+    def __str__(self):
+        return f"{self.quantity}x {self.unit_type}"
+
+
+class StationedTroop(models.Model):
+    """Support troops from origin_village currently reinforcing stationed_at_village.
+
+    Displayed separately from the host village's own Troop stock. Either the origin
+    village's owner or the hosting village's owner may recall them (see
+    RecallStationedTroopsView), which sends them home as a "return" TroopMovement.
+    """
+
+    id = models.AutoField(primary_key=True)
+    origin_village = models.ForeignKey(
+        Village,
+        on_delete=models.CASCADE,
+        related_name="troops_stationed_elsewhere",
+    )
+    stationed_at_village = models.ForeignKey(
+        Village,
+        on_delete=models.CASCADE,
+        related_name="foreign_troops_stationed",
+    )
+    unit_type = models.CharField(max_length=100)
+    count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        unique_together = ("origin_village", "stationed_at_village", "unit_type")
+
+    def __str__(self):
+        return f"{self.count}x {self.unit_type} from {self.origin_village.name} at {self.stationed_at_village.name}"
+
+
+class CombatReport(models.Model):
+    """Permanent record of a resolved "attack" or "support" TroopMovement.
+
+    Unlike TroopMovement (deleted once resolved — it only tracks what's in flight),
+    reports are never deleted, so both the origin and destination village owners can look
+    back at what happened. Created by resolve_troop_movement() just before it deletes the
+    TroopMovement it's reporting on. "return" movements don't get a report — there's
+    nothing to report on beyond troops simply arriving home.
+
+    units_sent/remaining_attacker/remaining_defender are unit_type -> quantity snapshots
+    (JSON, not a child table): unlike TroopMovementUnit, these never need an atomic
+    per-unit update after creation, they're a write-once historical record.
+    """
+
+    id = models.AutoField(primary_key=True)
+    origin_village = models.ForeignKey(
+        Village,
+        on_delete=models.CASCADE,
+        related_name="combat_reports_sent",
+    )
+    destination_village = models.ForeignKey(
+        Village,
+        on_delete=models.CASCADE,
+        related_name="combat_reports_received",
+    )
+    # "attack" | "support"
+    movement_type = models.CharField(max_length=20)
+    arrival_time = models.DateTimeField()
+    units_sent = models.JSONField(default=dict)
+    # Attack-only — null for "support" reports.
+    remaining_attacker = models.JSONField(null=True, blank=True)
+    remaining_defender = models.JSONField(null=True, blank=True)
+    # Resources delivered (support) or looted (attack, 0 if not a win).
+    wood = models.FloatField(default=0)
+    clay = models.FloatField(default=0)
+    iron = models.FloatField(default=0)
+
+    class Meta:
+        ordering = ["-arrival_time", "-id"]
+
+    def __str__(self):
+        return f"{self.movement_type} report: {self.origin_village.name} -> {self.destination_village.name}"
 
 
 class BaseBuildingManager(models.Manager):

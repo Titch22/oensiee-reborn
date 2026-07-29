@@ -127,3 +127,166 @@ def complete_unit_training(
         queue = item.queue
         RecruitmentQueueItem.objects.filter(id=item.id).delete()
         queue.start_next_queued_item()
+
+
+@shared_task(bind=True, max_retries=3)
+def resolve_troop_movement(self, movement_id: int) -> None:
+    """Resolve a TroopMovement on arrival: reinforce, come home, or fight.
+
+    Scheduled with eta= by _create_movement() (models.py). The conditional update() on
+    resolved=False is the idempotency guard, mirroring complete_building_upgrade's
+    is_upgrading=True->False guard: a re-delivered task finds resolved already True and
+    no-ops.
+    """
+    from oensiee.village.models import CombatReport
+    from oensiee.village.models import StationedTroop
+    from oensiee.village.models import Troop
+    from oensiee.village.models import TroopMovement
+    from oensiee.village.models import Village
+    from oensiee.village.utils import _army_haul_capacity  # lazy to avoid circular import
+    from oensiee.village.utils import _create_movement  # lazy to avoid circular import
+    from oensiee.village.utils import resolve_combat  # lazy to avoid circular import
+
+    updated = TroopMovement.objects.filter(id=movement_id, resolved=False).update(resolved=True)
+    if not updated:
+        return
+
+    movement = (
+        TroopMovement.objects.select_related("origin_village__world", "destination_village__world")
+        .prefetch_related("units")
+        .filter(id=movement_id)
+        .first()
+    )
+    if movement is None:
+        return
+
+    quantities = {unit.unit_type: unit.quantity for unit in movement.units.all()}
+
+    if movement.movement_type == "support":
+        for unit_type, quantity in quantities.items():
+            stationed, _created = StationedTroop.objects.get_or_create(
+                origin_village=movement.origin_village,
+                stationed_at_village=movement.destination_village,
+                unit_type=unit_type,
+            )
+            StationedTroop.objects.filter(id=stationed.id).update(
+                count=models.F("count") + quantity,
+            )
+
+        if movement.wood or movement.clay or movement.iron:
+            Village.objects.filter(id=movement.destination_village_id).update(
+                wood=models.F("wood") + movement.wood,
+                clay=models.F("clay") + movement.clay,
+                iron=models.F("iron") + movement.iron,
+            )
+
+        CombatReport.objects.create(
+            origin_village=movement.origin_village,
+            destination_village=movement.destination_village,
+            movement_type="support",
+            arrival_time=movement.arrival_time,
+            units_sent=quantities,
+            wood=movement.wood,
+            clay=movement.clay,
+            iron=movement.iron,
+        )
+
+    elif movement.movement_type == "return":
+        for unit_type, quantity in quantities.items():
+            troop, _created = Troop.objects.get_or_create(
+                village=movement.destination_village,
+                unit_type=unit_type,
+            )
+            Troop.objects.filter(id=troop.id).update(count=models.F("count") + quantity)
+
+        if movement.wood or movement.clay or movement.iron:
+            Village.objects.filter(id=movement.destination_village_id).update(
+                wood=models.F("wood") + movement.wood,
+                clay=models.F("clay") + movement.clay,
+                iron=models.F("iron") + movement.iron,
+            )
+
+    elif movement.movement_type == "attack":
+        defender_village = movement.destination_village
+        own_troops = list(defender_village.troops.filter(count__gt=0))
+        stationed_troops = list(defender_village.foreign_troops_stationed.filter(count__gt=0))
+        defender_army: dict[str, int] = {}
+        for troop in own_troops:
+            defender_army[troop.unit_type] = defender_army.get(troop.unit_type, 0) + troop.count
+        for stationed in stationed_troops:
+            defender_army[stationed.unit_type] = defender_army.get(stationed.unit_type, 0) + stationed.count
+
+        remaining_attacker, remaining_defender = resolve_combat(quantities, defender_army)
+
+        # Apply the defender's losses: resolve_combat() only returns an aggregate remaining
+        # count per unit type, so the same survive ratio for that type is applied to every
+        # source contributing to it — the village's own Troop stock and each StationedTroop
+        # reinforcement — which is exact since one ratio applies uniformly per unit type.
+        for troop in own_troops:
+            ratio = remaining_defender.get(troop.unit_type, 0) / defender_army[troop.unit_type]
+            new_count = int(troop.count * ratio)
+            if new_count != troop.count:
+                Troop.objects.filter(id=troop.id).update(count=new_count)
+        for stationed in stationed_troops:
+            ratio = remaining_defender.get(stationed.unit_type, 0) / defender_army[stationed.unit_type]
+            new_count = int(stationed.count * ratio)
+            if new_count != stationed.count:
+                StationedTroop.objects.filter(id=stationed.id).update(count=new_count)
+
+        surviving = {unit_type: count for unit_type, count in remaining_attacker.items() if count > 0}
+
+        # A real win: the defense was fully wiped out by combat — covers both "no
+        # defenders to begin with" and "defense existed but lost outright". Loot is carried
+        # home by whoever survives, so it also requires troops left to carry it.
+        won = sum(remaining_defender.values()) == 0
+        wood_looted = clay_looted = iron_looted = 0.0
+        if won and surviving:
+            capacity = _army_haul_capacity(surviving)
+            if capacity > 0:
+                share = capacity / 3
+                available = [defender_village.wood, defender_village.clay, defender_village.iron]
+                looted = [min(share, amount) for amount in available]
+                leftover = capacity - sum(looted)
+                # Hand any capacity a scarce resource couldn't fill to whichever resources
+                # still have more available, so a lopsided village doesn't waste haul space.
+                for i in range(3):
+                    if leftover <= 0:
+                        break
+                    extra = min(leftover, available[i] - looted[i])
+                    looted[i] += extra
+                    leftover -= extra
+                wood_looted, clay_looted, iron_looted = looted
+
+            if wood_looted or clay_looted or iron_looted:
+                Village.objects.filter(id=defender_village.id).update(
+                    wood=models.F("wood") - wood_looted,
+                    clay=models.F("clay") - clay_looted,
+                    iron=models.F("iron") - iron_looted,
+                )
+
+        CombatReport.objects.create(
+            origin_village=movement.origin_village,
+            destination_village=movement.destination_village,
+            movement_type="attack",
+            arrival_time=movement.arrival_time,
+            units_sent=quantities,
+            remaining_attacker=remaining_attacker,
+            remaining_defender=remaining_defender,
+            wood=wood_looted,
+            clay=clay_looted,
+            iron=iron_looted,
+        )
+
+        if surviving:
+            _create_movement(
+                defender_village,
+                movement.origin_village,
+                "return",
+                surviving,
+                defender_village.world,
+                wood=wood_looted,
+                clay=clay_looted,
+                iron=iron_looted,
+            )
+
+    movement.delete()

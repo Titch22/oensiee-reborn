@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Send troops" %} - {{ village.name }}{% endblock title %}
+
+{% block bodyclass %}village-page{% endblock bodyclass %}
+
+{% block content %}
+  {% include "components/village_header.html" %}
+
+  <div class="send-troops-section">
+    <h1>{% translate "Send troops" %}</h1>
+
+    {% if troops %}
+      <form method="post"
+            class="send-troops-form"
+            data-wood="{{ village.wood }}"
+            data-clay="{{ village.clay }}"
+            data-iron="{{ village.iron }}">
+        {% csrf_token %}
+
+        <div class="send-troops-target">
+          <label>
+            {% translate "Target X" %}
+            <input type="number" name="target_x" value="{{ target_x }}" required>
+          </label>
+          <label>
+            {% translate "Target Y" %}
+            <input type="number" name="target_y" value="{{ target_y }}" required>
+          </label>
+          <label class="send-troops-type">
+            <input type="radio" name="movement_type" value="support" checked>
+            {% translate "Support" %}
+          </label>
+          <label class="send-troops-type">
+            <input type="radio" name="movement_type" value="attack">
+            {% translate "Attack" %}
+          </label>
+        </div>
+
+        <div class="table-scroll">
+          <table class="table send-troops-table">
+            <thead>
+              <tr>
+                <th>{% translate "Unit" %}</th>
+                <th>{% translate "Available" %}</th>
+                <th>{% translate "Quantity" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for troop in troops %}
+                <tr class="send-troops-row" data-haul="{{ troop.haul }}">
+                  <td class="unit-name-cell">
+                    {% if troop.image %}<img class="unit-icon" src="{{ troop.image }}" alt="">{% endif %}
+                    {{ troop.name }}
+                  </td>
+                  <td>{{ troop.count }}</td>
+                  <td>
+                    <input type="number"
+                           min="0"
+                           max="{{ troop.count }}"
+                           step="1"
+                           name="quantity_{{ troop.unit_type }}"
+                           class="send-troops-quantity-input"
+                           placeholder="0">
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="send-troops-resources">
+          <p class="send-troops-capacity">{% translate "Carry capacity" %}: <span id="send-troops-capacity-value">0</span></p>
+          <label>
+            {% translate "Wood" %}
+            <input type="number" min="0" step="1" name="wood" class="send-troops-resource-input" placeholder="0">
+          </label>
+          <label>
+            {% translate "Clay" %}
+            <input type="number" min="0" step="1" name="clay" class="send-troops-resource-input" placeholder="0">
+          </label>
+          <label>
+            {% translate "Iron" %}
+            <input type="number" min="0" step="1" name="iron" class="send-troops-resource-input" placeholder="0">
+          </label>
+        </div>
+
+        <button type="submit" class="btn btn-sm btn-outline-secondary">{% translate "Send" %}</button>
+      </form>
+    {% else %}
+      <p>{% translate "This village has no troops to send." %}</p>
+    {% endif %}
+  </div>
+{% endblock content %}

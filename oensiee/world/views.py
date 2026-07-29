@@ -74,6 +74,7 @@ class WorldMapView(LoginRequiredMixin, TemplateView):
         current_user_id = self.request.user.id
 
         villages_data = []
+        my_villages = []
         villages = world.villages.all()
         for v in villages:
             is_mine = v.owner_id == current_user_id
@@ -89,11 +90,21 @@ class WorldMapView(LoginRequiredMixin, TemplateView):
                     "village:detail",
                     kwargs={"world_id": world.id, "village_id": v.id},
                 )
+                my_villages.append(
+                    {
+                        "id": v.id,
+                        "name": v.name,
+                        "send_troops_url": reverse(
+                            "village:send_troops",
+                            kwargs={"world_id": world.id, "village_id": v.id},
+                        ),
+                    },
+                )
             villages_data.append(entry)
 
         context["world"] = world
         context["villages_data"] = villages_data
-        print(villages_data)
+        context["my_villages"] = my_villages
 
         return context
 

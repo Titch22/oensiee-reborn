@@ -1,8 +1,10 @@
 {% load i18n %}
 
-{% if troops %}
-  <div class="troops-section">
-    <h2>{% translate "Troops" %}</h2>
+<div class="troops-section">
+  <h2>{% translate "Troops" %}
+    <a class="send-troops-link" href="{% url 'village:send_troops' village.world.id village.id %}">{% translate "Send troops" %}</a>
+  </h2>
+  {% if troops %}
     <div class="troops-list">
       {% for troop in troops %}
         <div class="troop-item">
@@ -12,6 +14,116 @@
         </div>
       {% endfor %}
     </div>
+  {% endif %}
+</div>
+
+{% if outgoing_movements or incoming_movements %}
+  <div class="movements-section">
+    {% if outgoing_movements %}
+      <h2>{% translate "Outgoing movements" %}</h2>
+      <div class="construction-list">
+        {% for movement in outgoing_movements %}
+          <div class="construction-item construction-item-active">
+            <div class="construction-info">
+              <span class="construction-name">
+                {% translate "To" %} {{ movement.destination_name }}
+                <span class="training-building-name">({{ movement.movement_type }})</span>
+              </span>
+              <span class="construction-levels">
+                {% for unit in movement.units %}
+                  {% if unit.image %}<img class="unit-icon" src="{{ unit.image }}" alt="">{% endif %}
+                  {{ unit.quantity }}&times;{{ unit.name }}{% if not forloop.last %}, {% endif %}
+                {% endfor %}
+              </span>
+            </div>
+            <div class="construction-progress-wrapper">
+              <div class="construction-progress-fill"></div>
+            </div>
+            <span class="construction-timer"
+                  data-finish="{{ movement.arrival_time_iso }}"
+                  data-total="{{ movement.total_seconds }}"
+                  data-done-label="{% translate 'Arrived!' %}">—</span>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    {% if incoming_movements %}
+      <h2>{% translate "Incoming movements" %}</h2>
+      <div class="construction-list">
+        {% for movement in incoming_movements %}
+          <div class="construction-item construction-item-active">
+            <div class="construction-info">
+              <span class="construction-name">
+                {% translate "From" %} {{ movement.origin_name }}
+                {% if movement.movement_type %}
+                  <span class="training-building-name">({{ movement.movement_type }})</span>
+                {% endif %}
+              </span>
+              {% if movement.units %}
+                <span class="construction-levels">
+                  {% for unit in movement.units %}
+                    {% if unit.image %}<img class="unit-icon" src="{{ unit.image }}" alt="">{% endif %}
+                    {{ unit.quantity }}&times;{{ unit.name }}{% if not forloop.last %}, {% endif %}
+                  {% endfor %}
+                </span>
+              {% endif %}
+            </div>
+            <div class="construction-progress-wrapper">
+              <div class="construction-progress-fill"></div>
+            </div>
+            <span class="construction-timer"
+                  data-finish="{{ movement.arrival_time_iso }}"
+                  data-total="{{ movement.total_seconds }}"
+                  data-done-label="{% translate 'Arrived!' %}">—</span>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+{% endif %}
+
+{% if stationed_elsewhere or foreign_troops_here %}
+  <div class="stationed-section">
+    {% if stationed_elsewhere %}
+      <h2>{% translate "Your troops stationed elsewhere" %}</h2>
+      <div class="troops-list">
+        {% for group in stationed_elsewhere %}
+          <div class="troop-item stationed-group">
+            <span class="troop-name">{% translate "At" %} {{ group.other_village_name }}:
+              {% for unit in group.units %}
+                {% if unit.image %}<img class="unit-icon" src="{{ unit.image }}" alt="">{% endif %}
+                {{ unit.count }}&times;{{ unit.name }}{% if not forloop.last %}, {% endif %}
+              {% endfor %}
+            </span>
+            <form method="post" action="{% url 'village:recall_troops' group.origin_village_id group.stationed_at_village_id %}" class="table-action-form">
+              {% csrf_token %}
+              <button type="submit" class="link-button">{% translate "Send back" %}</button>
+            </form>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    {% if foreign_troops_here %}
+      <h2>{% translate "Foreign troops stationed here" %}</h2>
+      <div class="troops-list">
+        {% for group in foreign_troops_here %}
+          <div class="troop-item stationed-group">
+            <span class="troop-name">{% translate "From" %} {{ group.other_village_name }}:
+              {% for unit in group.units %}
+                {% if unit.image %}<img class="unit-icon" src="{{ unit.image }}" alt="">{% endif %}
+                {{ unit.count }}&times;{{ unit.name }}{% if not forloop.last %}, {% endif %}
+              {% endfor %}
+            </span>
+            <form method="post" action="{% url 'village:recall_troops' group.origin_village_id group.stationed_at_village_id %}" class="table-action-form">
+              {% csrf_token %}
+              <button type="submit" class="link-button">{% translate "Send back" %}</button>
+            </form>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
   </div>
 {% endif %}
 
