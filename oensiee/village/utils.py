@@ -118,7 +118,16 @@ def _effective_defense(attacker_army: dict[str, int], defender_army: dict[str, i
 
 
 def _apply_ratio(army: dict[str, int], survive_ratio: float) -> dict[str, int]:
-    return {unit_type: max(0, int(count * survive_ratio)) for unit_type, count in army.items()}
+    """Apply a survive ratio to each unit count, rounding to the nearest integer.
+
+    Must round rather than truncate: a massively outmatched attacker (e.g. one unit vs.
+    thousands) produces a survive_ratio for the winning side that's infinitesimally below
+    1.0 — truncating (int()) would floor that down and kill off a "phantom" unit on the
+    winning side every time, even though the true fractional loss is nowhere near 0.5 of a
+    unit. Rounding lets a genuinely negligible loss come out to exactly 0, matching "an
+    overwhelmed attacker just dies without scratching the defense."
+    """
+    return {unit_type: max(0, round(count * survive_ratio)) for unit_type, count in army.items()}
 
 
 def _resolve_combat_classic(
@@ -162,13 +171,19 @@ def _resolve_combat_gradual(
 def resolve_combat(
     attacker_army: dict[str, int],
     defender_army: dict[str, int],
+    defense_multiplier: float = 1.0,
 ) -> tuple[dict[str, int], dict[str, int]]:
     """Resolve a battle between two armies (unit_type -> count) and return the remaining
     troops for each side, in the same shape. Dispatches to the classic or gradual
     resolution method based on COMBAT_RESOLUTION_METHOD.
+
+    `defense_multiplier` folds in static defense bonuses (e.g. the Wall building) that
+    apply uniformly regardless of attack type — the caller computes it (it needs the
+    defending Village's buildings, which this otherwise-pure army-dict function doesn't
+    have access to) and it's applied directly to the blended effective defense.
     """
     total_attack = sum(UNIT_PARAMETERS[u].attack * c for u, c in attacker_army.items())
-    effective_defense = _effective_defense(attacker_army, defender_army)
+    effective_defense = _effective_defense(attacker_army, defender_army) * defense_multiplier
 
     if COMBAT_RESOLUTION_METHOD == "gradual":
         return _resolve_combat_gradual(attacker_army, defender_army, total_attack, effective_defense)

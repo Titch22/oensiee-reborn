@@ -9,5 +9,5 @@ spear_fighter = {
     "defense_archer": 20,
     "speed": 18,
     "haul": 25,
-    "base_recruit_time": "17m",
+    "base_recruit_time": "4m15s",
 }

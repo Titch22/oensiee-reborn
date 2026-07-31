@@ -1,0 +1,41 @@
+{% load i18n %}
+{% comment %}
+  Shared "item card" used by the construction queue, troop movements, and the
+  recruitment/training queue: an optional position number, a name/detail line, and
+  either a live countdown timer or a "waiting its turn" placeholder. Reused instead of
+  duplicating this markup once per queue-like list.
+{% endcomment %}
+<div class="construction-item{% if is_active %} construction-item-active{% else %} construction-item-pending{% endif %}">
+  {% if item_position %}<span class="construction-position">{{ item_position }}</span>{% endif %}
+  <div class="construction-info">
+    <span class="construction-name">
+      {% if item_image %}<img class="unit-icon" src="{{ item_image }}" alt="">{% endif %}
+      {{ item_name }}
+      {% if item_subtitle %}<span class="training-building-name">({{ item_subtitle }})</span>{% endif %}
+    </span>
+    {% if item_units %}
+      <span class="construction-levels">
+        {% for unit in item_units %}
+          {% if unit.image %}<img class="unit-icon" src="{{ unit.image }}" alt="">{% endif %}
+          {{ unit.quantity }}&times;{{ unit.name }}{% if not forloop.last %}, {% endif %}
+        {% endfor %}
+      </span>
+    {% elif item_detail %}
+      <span class="construction-levels">{{ item_detail }}</span>
+    {% endif %}
+  </div>
+  {% if is_active %}
+    <div class="construction-progress-wrapper">
+      <div class="construction-progress-fill"></div>
+    </div>
+    <span class="construction-timer"
+          data-finish="{{ finish_time_iso }}"
+          data-total="{{ total_seconds }}"
+          data-done-label="{{ done_label }}">—</span>
+  {% else %}
+    <span class="construction-timer-pending">{{ pending_label }}</span>
+  {% endif %}
+  {% if cancel_url %}
+    <a class="construction-cancel" href="{{ cancel_url }}">{% translate "Cancel" %}</a>
+  {% endif %}
+</div>

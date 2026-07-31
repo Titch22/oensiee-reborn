@@ -1,12 +1,13 @@
 {% extends "base.html" %}
+{% load i18n %}
 
 {% block content %}
     <table class="world">
         <thead>
             <tr>
-                <th>La Carte</th>
+                <th>{% translate "The Map" %}</th>
                 <th>
-                    <em>{{ world.name }}</em> compte actuellement {{ world.get_player_count }} joueur.euse.s
+                    {% blocktranslate with name=world.name count=world.get_player_count %}<em>{{ name }}</em> currently has {{ count }} player(s){% endblocktranslate %}
                 </th>
             </tr>
         </thead>
@@ -14,12 +15,12 @@
             <tr>
                 <td rowspan="2">{% include "world/world_map.html" %}</td>
                 <td>
-                    <a class="btn" href="{% url 'world:join' world.id %}">Rejoindre le monde</a>
+                    <a class="btn" href="{% url 'world:join' world.id %}">{% translate "Join this world" %}</a>
                 </td>
             </tr>
             <tr>
                 <td>
-                    <a class="btn" href="{% url 'world:world_list' %}">Retour à l'accueil</a>
+                    <a class="btn" href="{% url 'world:world_list' %}">{% translate "Back to home" %}</a>
                 </td>
             </tr>
         </tbody>

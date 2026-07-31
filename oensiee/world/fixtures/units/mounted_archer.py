@@ -9,5 +9,5 @@ mounted_archer = {
     "defense_archer": 50,
     "speed": 10,
     "haul": 50,
-    "base_recruit_time": "44m",
+    "base_recruit_time": "11m",
 }

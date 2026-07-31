@@ -21,6 +21,15 @@ logger = logging.getLogger(__name__)
 
 MAX_CONSTRUCTION_QUEUE_SIZE = 5
 MAX_RECRUITMENT_QUEUE_SIZE = 5
+TICKS_PER_HOUR = 60
+
+# Which resource field each production building feeds. Shared by
+# Village.get_production_rates() and BaseProductionBuilding.tick().
+RESOURCE_FIELD_BY_BUILDING_TYPE = {
+    "timber_camp": "wood",
+    "clay_pit": "clay",
+    "iron_mine": "iron",
+}
 
 BUILDING_NAMES = {
     "headquarters": _("Headquarters"),
@@ -90,16 +99,7 @@ class VillageManager(models.Manager):
             ).exists():
                 break
         created_village = super().create(*args, x=x, y=y, **kwargs)
-        existing_buildings = [
-            Headquarters,
-            TimberCamp,
-            ClayPit,
-            IronMine,
-            Farm,
-            Warehouse,
-            Barracks,
-        ]
-        for building in existing_buildings:
+        for building in BUILDING_CLASSES:
             building.objects.create(village=created_village)
 
         ConstructionQueue.objects.create(village=created_village)
@@ -150,20 +150,19 @@ class Village(models.Model):
             building.tick()
 
     def get_buildings(self) -> dict[str, "BaseBuilding"]:
-        buildings = {}
-        building_types = [
-            Headquarters,
-            TimberCamp,
-            ClayPit,
-            IronMine,
-            Farm,
-            Warehouse,
-            Barracks,
-        ]
-        for building_type in building_types:
-            building = building_type.objects.get(village=self)
-            buildings[building_type.__name__] = building
-        return buildings
+        """Every building for this village, keyed by class name.
+
+        Cached on the instance — buildings are only ever created once, at village
+        creation, so this can't go stale within a request (unlike get_population(), which
+        reads mutable troop/queue state and is deliberately left uncached).
+        """
+        if not hasattr(self, "_buildings_cache"):
+            buildings = {}
+            for building_type in BUILDING_CLASSES:
+                building = building_type.objects.get(village=self)
+                buildings[building_type.__name__] = building
+            self._buildings_cache = buildings
+        return self._buildings_cache
 
     def get_building(self, building_type: str) -> "BaseBuilding | None":
         buildings = self.get_buildings()
@@ -227,17 +226,20 @@ class Village(models.Model):
 
     def get_production_rates(self) -> dict[str, int]:
         """Hourly production rate for wood/clay/iron, from their respective buildings."""
-        resource_field_by_building_type = {
-            "timber_camp": "wood",
-            "clay_pit": "clay",
-            "iron_mine": "iron",
-        }
-        rates = dict.fromkeys(resource_field_by_building_type.values(), 0)
+        rates = dict.fromkeys(RESOURCE_FIELD_BY_BUILDING_TYPE.values(), 0)
         for building in self.get_buildings().values():
-            field = resource_field_by_building_type.get(building.building_type)
+            field = RESOURCE_FIELD_BY_BUILDING_TYPE.get(building.building_type)
             if field:
                 rates[field] = building.get_hourly_production()
         return rates
+
+    def get_unseen_reports_count(self) -> int:
+        """Combat reports involving this village (as attacker or defender) that this
+        village's owner hasn't opened the detail page for yet."""
+        return (
+            self.combat_reports_sent.filter(seen_attacker=False).count()
+            + self.combat_reports_received.filter(seen_defender=False).count()
+        )
 
     def build_table_columns(self):
         return [
@@ -343,7 +345,10 @@ class Village(models.Model):
                 count=models.F("count") - quantity,
             )
 
-        if wood or clay or iron:
+
+        
+        if movement_type != "attack" and (wood or clay or iron):
+            print("zzzzzzzzz")
             Village.objects.filter(id=self.id).update(
                 wood=models.F("wood") - wood,
                 clay=models.F("clay") - clay,
@@ -601,10 +606,18 @@ class CombatReport(models.Model):
     # Attack-only — null for "support" reports.
     remaining_attacker = models.JSONField(null=True, blank=True)
     remaining_defender = models.JSONField(null=True, blank=True)
+    # The defender's army (own troops + stationed reinforcements) as it stood right before
+    # combat — attack-only, null for "support" reports.
+    defender_army_before = models.JSONField(null=True, blank=True)
+    # The defender's Wall bonus in effect during combat (1.0 = no bonus) — attack-only.
+    defense_multiplier = models.FloatField(default=1.0)
     # Resources delivered (support) or looted (attack, 0 if not a win).
     wood = models.FloatField(default=0)
     clay = models.FloatField(default=0)
     iron = models.FloatField(default=0)
+    # Whether the origin/destination village's owner has opened this report's detail page.
+    seen_attacker = models.BooleanField(default=False)
+    seen_defender = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["-arrival_time", "-id"]
@@ -940,18 +953,12 @@ class BaseProductionBuilding:
     def tick(self):
         production_amount_per_hour = self.get_hourly_production()
 
-        # Could be a global env variable
-        ticks_per_hour = 60
         production_amount = round(
-            production_amount_per_hour / ticks_per_hour,
+            production_amount_per_hour / TICKS_PER_HOUR,
             2,
         )  # 1 each minute
 
-        resource_field = {
-            "timber_camp": "wood",
-            "clay_pit": "clay",
-            "iron_mine": "iron",
-        }.get(self.building_type)
+        resource_field = RESOURCE_FIELD_BY_BUILDING_TYPE.get(self.building_type)
 
         if resource_field is None:
             return
@@ -1050,20 +1057,50 @@ class Warehouse(BaseBuilding):
         ]
 
 
+class Wall(BaseBuilding):
+    building_type = models.CharField(
+        max_length=100,
+        default="wall",
+        editable=False,
+    )
+
+    def get_defense_bonus_multiplier(self, at_level: int | None = None) -> float:
+        """Compounding defense multiplier from this wall's level — e.g. factor 1.05 means
+        +5% effective defense at level 1, ~2.65x at level 20."""
+        params = self.get_parameters()
+        factor = params.building_specific.get("defense_bonus_factor", 1.0)
+        level = self.current_level if at_level is None else at_level
+        return factor ** level
+
+    def misc_infos(self) -> list[dict]:
+        params = self.get_parameters()
+        return [
+            {
+                "label": _("Defense bonus"),
+                "rows": [
+                    {"level": level, "value": f"+{int((self.get_defense_bonus_multiplier(level) - 1) * 100)}%"}
+                    for level in range(1, params.max_level + 1)
+                ],
+            },
+        ]
+
+
 class BaseRecruitmentBuilding:
     """Shared base for recruitment buildings (Barracks, Stable, Workshop)."""
 
     def get_training_time(self, unit_type: str, at_level: int | None = None) -> timedelta:
-        """Duration to train a single unit of `unit_type`, scaled by world speed and this
-        building's own level — each level beyond 1 gives a 5% training-time reduction.
-        Unlike construction (boosted by HQ level), recruitment is boosted by the training
-        building's own level.
+        """Duration to train a single unit of `unit_type`, scaled by world speed, this
+        building's own level (5%/level above 1), and the village's Headquarters level
+        (5%/level above 1, same village-wide discount construction gets from HQ) — so
+        recruitment keeps pace with build/production speed as the village develops.
         """
         unit = UNIT_PARAMETERS[unit_type]
         speed = self.village.world.speed_multiplier or 1
         level = self.current_level if at_level is None else at_level
         level_bonus = 1 + 0.05 * (level - 1) if level > 0 else 1
-        return unit.base_recruit_time / (speed * level_bonus)
+        headquarters_lvl = self.village.get_building_by_type("headquarters").current_level
+        hq_bonus = 1 + 0.05 * (headquarters_lvl - 1)
+        return unit.base_recruit_time / (speed * level_bonus * hq_bonus)
 
     def get_recruitment_queue(self) -> "RecruitmentQueue":
         return self.village.recruitment_queues.get(building_type=self.building_type)
@@ -1196,3 +1233,17 @@ class Barracks(BaseRecruitmentBuilding, BaseBuilding):
         default="barracks",
         editable=False,
     )
+
+
+# Every building a village is auto-created with (VillageManager.create()) and the full set
+# Village.get_buildings() looks up — one shared list so the two can't drift apart.
+BUILDING_CLASSES = [
+    Headquarters,
+    TimberCamp,
+    ClayPit,
+    IronMine,
+    Farm,
+    Warehouse,
+    Wall,
+    Barracks,
+]

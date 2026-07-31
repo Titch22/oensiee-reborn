@@ -75,7 +75,7 @@ class WorldMapView(LoginRequiredMixin, TemplateView):
 
         villages_data = []
         my_villages = []
-        villages = world.villages.all()
+        villages = world.villages.select_related("owner")
         for v in villages:
             is_mine = v.owner_id == current_user_id
             entry = {
@@ -110,13 +110,3 @@ class WorldMapView(LoginRequiredMixin, TemplateView):
 
 
 world_map_view = WorldMapView.as_view()
-
-
-class WorldListView(TemplateView, LoginRequiredMixin):
-    template_name = "templates/world/world_list.html"
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        worlds = World.objects.all()
-        context["worlds"] = worlds
-        return context

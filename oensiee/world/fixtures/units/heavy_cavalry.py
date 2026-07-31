@@ -9,5 +9,5 @@ heavy_cavalry = {
     "defense_archer": 180,
     "speed": 11,
     "haul": 50,
-    "base_recruit_time": "1h11m",
+    "base_recruit_time": "17m45s",
 }

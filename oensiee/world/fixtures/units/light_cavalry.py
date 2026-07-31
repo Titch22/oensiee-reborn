@@ -9,5 +9,5 @@ light_cavalry = {
     "defense_archer": 30,
     "speed": 10,
     "haul": 80,
-    "base_recruit_time": "34m",
+    "base_recruit_time": "8m30s",
 }

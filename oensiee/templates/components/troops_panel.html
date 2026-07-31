@@ -18,32 +18,14 @@
 </div>
 
 {% if outgoing_movements or incoming_movements %}
+  {% translate "Arrived!" as arrived_label %}
   <div class="movements-section">
     {% if outgoing_movements %}
       <h2>{% translate "Outgoing movements" %}</h2>
       <div class="construction-list">
         {% for movement in outgoing_movements %}
-          <div class="construction-item construction-item-active">
-            <div class="construction-info">
-              <span class="construction-name">
-                {% translate "To" %} {{ movement.destination_name }}
-                <span class="training-building-name">({{ movement.movement_type }})</span>
-              </span>
-              <span class="construction-levels">
-                {% for unit in movement.units %}
-                  {% if unit.image %}<img class="unit-icon" src="{{ unit.image }}" alt="">{% endif %}
-                  {{ unit.quantity }}&times;{{ unit.name }}{% if not forloop.last %}, {% endif %}
-                {% endfor %}
-              </span>
-            </div>
-            <div class="construction-progress-wrapper">
-              <div class="construction-progress-fill"></div>
-            </div>
-            <span class="construction-timer"
-                  data-finish="{{ movement.arrival_time_iso }}"
-                  data-total="{{ movement.total_seconds }}"
-                  data-done-label="{% translate 'Arrived!' %}">—</span>
-          </div>
+          {% blocktranslate asvar item_name with place=movement.destination_name %}To {{ place }}{% endblocktranslate %}
+          {% include "components/timed_item.html" with item_name=item_name item_subtitle=movement.movement_type item_units=movement.units is_active=True finish_time_iso=movement.arrival_time_iso total_seconds=movement.total_seconds done_label=arrived_label %}
         {% endfor %}
       </div>
     {% endif %}
@@ -52,31 +34,8 @@
       <h2>{% translate "Incoming movements" %}</h2>
       <div class="construction-list">
         {% for movement in incoming_movements %}
-          <div class="construction-item construction-item-active">
-            <div class="construction-info">
-              <span class="construction-name">
-                {% translate "From" %} {{ movement.origin_name }}
-                {% if movement.movement_type %}
-                  <span class="training-building-name">({{ movement.movement_type }})</span>
-                {% endif %}
-              </span>
-              {% if movement.units %}
-                <span class="construction-levels">
-                  {% for unit in movement.units %}
-                    {% if unit.image %}<img class="unit-icon" src="{{ unit.image }}" alt="">{% endif %}
-                    {{ unit.quantity }}&times;{{ unit.name }}{% if not forloop.last %}, {% endif %}
-                  {% endfor %}
-                </span>
-              {% endif %}
-            </div>
-            <div class="construction-progress-wrapper">
-              <div class="construction-progress-fill"></div>
-            </div>
-            <span class="construction-timer"
-                  data-finish="{{ movement.arrival_time_iso }}"
-                  data-total="{{ movement.total_seconds }}"
-                  data-done-label="{% translate 'Arrived!' %}">—</span>
-          </div>
+          {% blocktranslate asvar item_name with place=movement.origin_name %}From {{ place }}{% endblocktranslate %}
+          {% include "components/timed_item.html" with item_name=item_name item_subtitle=movement.movement_type item_units=movement.units is_active=True finish_time_iso=movement.arrival_time_iso total_seconds=movement.total_seconds done_label=arrived_label %}
         {% endfor %}
       </div>
     {% endif %}
@@ -128,31 +87,14 @@
 {% endif %}
 
 {% if training_queue %}
+  {% translate "Waiting…" as pending_label %}
+  {% translate "Done!" as done_label %}
   <div class="training-queue">
     <h2>{% translate "Training Queue" %}</h2>
     <div class="construction-list">
       {% for item in training_queue %}
-        <div class="construction-item{% if item.is_active %} construction-item-active{% else %} construction-item-pending{% endif %}">
-          <span class="construction-position">{{ item.position }}</span>
-          <div class="construction-info">
-            <span class="construction-name">
-              {% if item.image %}<img class="unit-icon" src="{{ item.image }}" alt="">{% endif %}
-              {{ item.name }} <span class="training-building-name">({{ item.building_name }})</span>
-            </span>
-            <span class="construction-levels">{{ item.completed }} / {{ item.quantity }} {% translate "trained" %}</span>
-          </div>
-          {% if item.is_active %}
-            <div class="construction-progress-wrapper">
-              <div class="construction-progress-fill"></div>
-            </div>
-            <span class="construction-timer"
-                  data-finish="{{ item.finish_time_iso }}"
-                  data-total="{{ item.total_seconds }}"
-                  data-done-label="{% translate 'Done!' %}">—</span>
-          {% else %}
-            <span class="construction-timer-pending">{% translate "Waiting…" %}</span>
-          {% endif %}
-        </div>
+        {% blocktranslate asvar item_detail with completed=item.completed quantity=item.quantity %}{{ completed }} / {{ quantity }} trained{% endblocktranslate %}
+        {% include "components/timed_item.html" with item_position=item.position item_image=item.image item_name=item.name item_subtitle=item.building_name item_detail=item_detail is_active=item.is_active finish_time_iso=item.finish_time_iso total_seconds=item.total_seconds done_label=done_label pending_label=pending_label %}
       {% endfor %}
     </div>
   </div>

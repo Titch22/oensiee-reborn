@@ -1,15 +1,19 @@
 /* These styles are generated from project.scss. */
 
-.alert-debug {
-  color: black;
-  background-color: white;
-  border-color: #d6e9c6;
-}
-
 .alert-error {
   color: #b94a48;
   background-color: #f2dede;
   border-color: #eed3d7;
+}
+
+table.world {
+  width: 100%;
+}
+
+table.world tbody tr td,
+table.world thead tr th {
+  text-align: center;
+  vertical-align: middle;
 }
 
 /*
@@ -43,16 +47,6 @@ li.worlds:before {
 
 li.worlds.joined:before {
   content: "🏘" !important;
-}
-
-table.world {
-  width: 100%;
-}
-
-table.world tbody tr td,
-table.world thead tr th {
-  text-align: center;
-  vertical-align: middle;
 }
 
 /*
@@ -220,6 +214,31 @@ a.btn:active {
 .village-map-link:hover {
   background: rgba(196, 164, 107, 0.5);
   border-color: #c4a46b;
+}
+
+.village-map-link-unseen {
+  background: rgba(163, 52, 42, 0.55);
+  border-color: #c0392b;
+}
+
+.village-map-link-unseen:hover {
+  background: rgba(163, 52, 42, 0.75);
+}
+
+.unseen-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.1rem;
+  height: 1.1rem;
+  padding: 0 0.3rem;
+  margin-left: 0.3rem;
+  background: #c0392b;
+  color: #fff8ea;
+  font-size: 0.68rem;
+  font-weight: 700;
+  border-radius: 999px;
+  vertical-align: middle;
 }
 
 /* Resource bar */
@@ -603,7 +622,6 @@ a.btn:active {
 
 .building-information h2,
 .building-requirements h2,
-.building-levels-section h2,
 .building-misc-section h2 {
   color: #2c1810;
   border-bottom: 2px solid #8b6914;
@@ -656,7 +674,6 @@ a.btn:active {
   background: rgba(178, 34, 34, 0.08);
 }
 
-.building-levels-table tbody tr.current-level-row,
 .building-misc-table tbody tr.current-level-row {
   background-color: rgba(139, 105, 20, 0.15);
   font-weight: 600;
@@ -720,11 +737,13 @@ a.btn:active {
 
 .send-troops-target label {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 0.25rem;
   font-size: 0.78rem;
   color: #6b4c2a;
 }
+
+
 
 .send-troops-target input[type="number"] {
   width: 6rem;
@@ -733,11 +752,73 @@ a.btn:active {
   border-radius: 4px;
 }
 
-.send-troops-type {
-  flex-direction: row !important;
-  align-items: center !important;
-  gap: 0.4rem !important;
-  font-size: 0.9rem !important;
+.send-troops-target-name {
+  color: #2c1810;
+  font-size: 0.85rem;
+  align-self: center;
+}
+
+.send-troops-quantity-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+.send-troops-quantity-input {
+  width: 5.5rem;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid #c4a46b;
+  border-radius: 4px;
+}
+
+.send-troops-max-button {
+  background: none;
+  border: 1px solid #8b6914;
+  border-radius: 4px;
+  color: #8b6914;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.2rem 0.5rem;
+  cursor: pointer;
+}
+
+.send-troops-max-button:hover {
+  background: rgba(139, 105, 20, 0.12);
+}
+
+.send-troops-actions {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.btn-send-attack,
+.btn-send-defense {
+  border: none;
+  border-radius: 6px;
+  padding: 0.55rem 1.5rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #fff8ea;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  transition: filter 0.15s ease;
+}
+
+.btn-send-attack:hover,
+.btn-send-defense:hover {
+  filter: brightness(1.1);
+}
+
+.btn-send-attack {
+  background: #a3342a;
+}
+
+.btn-send-defense {
+  background: #3a7a44;
 }
 
 .send-troops-resources {
@@ -750,7 +831,7 @@ a.btn:active {
 
 .send-troops-resources label {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 0.25rem;
   font-size: 0.78rem;
   color: #6b4c2a;
@@ -770,9 +851,21 @@ a.btn:active {
   margin: 0;
 }
 
+.send-troops-hint {
+  color: #8b6914;
+  font-size: 0.75rem;
+  font-style: italic;
+  margin: 0;
+  flex-basis: 100%;
+}
+
 .send-troops-table th,
 .send-troops-table td {
   white-space: nowrap;
+}
+
+.send-troops-table tbody td {
+  vertical-align: middle;
 }
 
 /* Combat reports */
@@ -800,6 +893,20 @@ a.btn:active {
 
 .report-item-support {
   border-left-color: #3a7a44;
+}
+
+.report-item-unseen {
+  background: rgba(255, 220, 150, 0.28);
+  box-shadow: 0 0 0 1px rgba(192, 57, 43, 0.35);
+}
+
+.unseen-dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #c0392b;
+  flex-shrink: 0;
 }
 
 .report-header {
@@ -836,9 +943,30 @@ a.btn:active {
   background: #2471a3;
 }
 
+.report-badge-victory {
+  background: #3a7a44;
+}
+
+.report-badge-defeat {
+  background: #6b1f1f;
+}
+
 .report-route {
   color: #2c1810;
   font-weight: 600;
+}
+
+.report-details-link {
+  display: inline-block;
+  color: #8b6914;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.report-details-link:hover {
+  color: #2c1810;
+  text-decoration: underline;
 }
 
 .report-time {
@@ -849,8 +977,21 @@ a.btn:active {
 
 .report-body {
   display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.report-row {
+  display: flex;
   flex-wrap: wrap;
   gap: 1.5rem;
+  padding-bottom: 1.1rem;
+  border-bottom: 1px solid rgba(139, 105, 20, 0.2);
+}
+
+.report-row:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
 }
 
 .report-army h3 {
@@ -867,12 +1008,18 @@ a.btn:active {
   gap: 0.5rem;
 }
 
-.report-unit {
+/* Shared "chip" look for .report-unit/.troop-item (see .troop-item below) — same
+   background/border/radius, each keeps its own padding/gap/font-size. */
+.report-unit,
+.troop-item {
   display: flex;
   align-items: center;
   background: rgba(139, 105, 20, 0.08);
   border: 1px solid #c4a46b;
   border-radius: 6px;
+}
+
+.report-unit {
   padding: 0.2rem 0.55rem;
   font-size: 0.82rem;
 }
@@ -881,6 +1028,13 @@ a.btn:active {
   color: #999;
   font-size: 0.82rem;
   font-style: italic;
+}
+
+.report-wall-bonus {
+  color: #6b4c2a;
+  font-size: 0.78rem;
+  font-weight: 600;
+  margin: 0.4rem 0 0;
 }
 
 .recruit-table tbody td {
@@ -979,12 +1133,7 @@ a.btn:active {
 }
 
 .troop-item {
-  display: flex;
-  align-items: center;
   gap: 0.5rem;
-  background: rgba(139, 105, 20, 0.08);
-  border: 1px solid #c4a46b;
-  border-radius: 6px;
   padding: 0.4rem 0.75rem;
 }
 

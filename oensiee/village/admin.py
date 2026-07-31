@@ -15,6 +15,7 @@ from .models import Troop
 from .models import TroopMovement
 from .models import TroopMovementUnit
 from .models import Village
+from .models import Wall
 from .models import Warehouse
 
 
@@ -42,12 +43,11 @@ class BaseBuildingInline(admin.TabularInline):
 
     # common sensible candidate fields for building inlines
     _candidates = (
-        "name",
         "building_type",
         "current_level",
-        "is_updating",
+        "is_upgrading",
+        "upgrade_finished_time",
         "village",
-        "owner",
     )
 
 
@@ -81,6 +81,11 @@ class WarehouseInline(BaseBuildingInline):
     fields = pick_available_fields(Warehouse, BaseBuildingInline._candidates)
 
 
+class WallInline(BaseBuildingInline):
+    model = Wall
+    fields = pick_available_fields(Wall, BaseBuildingInline._candidates)
+
+
 class BarracksInline(BaseBuildingInline):
     model = Barracks
     fields = pick_available_fields(Barracks, BaseBuildingInline._candidates)
@@ -101,6 +106,7 @@ class VillageAdmin(admin.ModelAdmin):
         IronMineInline,
         FarmInline,
         WarehouseInline,
+        WallInline,
         BarracksInline,
     ]
     ordering = ("id",)

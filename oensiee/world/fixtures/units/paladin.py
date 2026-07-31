@@ -9,5 +9,5 @@ paladin = {
     "defense_archer": 150,
     "speed": 10,
     "haul": 100,
-    "base_recruit_time": "1h",
+    "base_recruit_time": "15m",
 }

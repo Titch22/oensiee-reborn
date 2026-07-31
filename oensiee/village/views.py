@@ -110,12 +110,43 @@ def _format_army(army: dict[str, int] | None) -> list[dict[str, Any]] | None:
     ]
 
 
+def _report_outcome(report: CombatReport, direction: str) -> bool | None:
+    """Whether the viewing village won this battle, or None if not an attack report.
+
+    The attacker winning is a defeat from the defending village's own point of view, so
+    the raw "did the attacker win" result is flipped when direction == "received".
+    """
+    if report.movement_type != "attack" or report.remaining_defender is None:
+        return None
+    attacker_won = sum(report.remaining_defender.values()) == 0
+    return attacker_won if direction == "sent" else not attacker_won
+
+
+def _report_summary(report: CombatReport, village: Village) -> dict[str, Any]:
+    """Compact list-row formatting — no unit/resource detail, just enough to identify the
+    report and link to its full CombatReportDetailView page."""
+    direction = "sent" if report.origin_village_id == village.id else "received"
+    is_seen = report.seen_attacker if direction == "sent" else report.seen_defender
+    return {
+        "id": report.id,
+        "movement_type": report.movement_type,
+        "direction": direction,
+        "origin_name": report.origin_village.name,
+        "destination_name": report.destination_village.name,
+        "arrival_time": report.arrival_time,
+        "my_victory": _report_outcome(report, direction),
+        "is_seen": is_seen,
+    }
+
+
 def _report_entry(report: CombatReport, village: Village) -> dict[str, Any]:
+    """Full detail formatting for CombatReportDetailView."""
     direction = "sent" if report.origin_village_id == village.id else "received"
 
     # A totally-wiped-out attacker learns nothing about what defended the village — no
-    # scouting report for a failed attack, so hide the defender's remaining army entirely
-    # (not even a "0 troops" reveal) from the attacker's own view of this report.
+    # scouting report for a failed attack, so hide the defender's army entirely (starting
+    # composition and remaining, not even a "0 troops" reveal) from the attacker's own
+    # view of this report.
     attacker_wiped = report.movement_type == "attack" and not any((report.remaining_attacker or {}).values())
     hide_defender_info = direction == "sent" and attacker_wiped
 
@@ -126,9 +157,14 @@ def _report_entry(report: CombatReport, village: Village) -> dict[str, Any]:
         "origin_name": report.origin_village.name,
         "destination_name": report.destination_village.name,
         "arrival_time": report.arrival_time,
+        "my_victory": _report_outcome(report, direction),
         "units_sent": _format_army(report.units_sent),
+        "defender_army_before": None if hide_defender_info else _format_army(report.defender_army_before),
         "remaining_attacker": _format_army(report.remaining_attacker),
         "remaining_defender": None if hide_defender_info else _format_army(report.remaining_defender),
+        "defense_bonus_percent": (
+            None if hide_defender_info else round((report.defense_multiplier - 1) * 100)
+        ),
         "wood": report.wood,
         "clay": report.clay,
         "iron": report.iron,
@@ -136,16 +172,24 @@ def _report_entry(report: CombatReport, village: Village) -> dict[str, Any]:
 
 
 class VillageMixin(LoginRequiredMixin, ContextMixin):
-    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        context = super().get_context_data(**kwargs)
-        village_id = self.kwargs.get("village_id")
-        world_id = self.kwargs.get("world_id")
-        village = get_object_or_404(
+    def get_village(self) -> Village:
+        """Look up the owned village from the URL kwargs, with no extra context built.
+
+        Use this directly (instead of get_context_data()) in POST-only/action views that
+        just need the Village object to validate against and redirect afterward — building
+        the full dashboard context (buildings, queue, troops, movements...) only to throw
+        it away is wasteful.
+        """
+        return get_object_or_404(
             Village,
-            id=village_id,
-            world__id=world_id,
+            id=self.kwargs.get("village_id"),
+            world__id=self.kwargs.get("world_id"),
             owner=self.request.user,
         )
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        village = self.get_village()
         context["village"] = village
 
         buildings = village.get_buildings()
@@ -156,6 +200,7 @@ class VillageMixin(LoginRequiredMixin, ContextMixin):
         context["warehouse_capacity"] = warehouse.get_capacity() if warehouse else 1000
         context["current_population"] = village.get_population()
         context["production_rates"] = village.get_production_rates()
+        context["unseen_reports_count"] = village.get_unseen_reports_count()
 
         queue_items = list(village.queue.items.all())
         construction_queue = []
@@ -304,7 +349,7 @@ class VillageDetailView(TemplateView, VillageMixin):
     template_name = "village/village_detail.html"
 
     def post(self, request, *args, **kwargs):
-        village = self.get_context_data(**kwargs)["village"]
+        village = self.get_village()
         village_form = VillageNameForm(request.POST, instance=village)
         if village_form.is_valid():
             village_form.save()
@@ -409,26 +454,72 @@ class CombatReportsView(TemplateView, VillageMixin):
         reports = CombatReport.objects.filter(
             Q(origin_village=village) | Q(destination_village=village),
         ).select_related("origin_village", "destination_village")
-        context["reports"] = [_report_entry(report, village) for report in reports]
+        context["reports"] = [_report_summary(report, village) for report in reports]
         return context
 
 
 combat_reports_view = CombatReportsView.as_view()
 
 
-_UPGRADE_ERRORS = {
-    "max_level": _("This building is already at its maximum level."),
-    "queue_full": _("The construction queue is full."),
+class CombatReportDetailView(TemplateView, VillageMixin):
+    template_name = "village/combat_report_detail.html"
+
+    def get_context_data(self, **kwargs) -> dict[str, Any]:
+        # Look up the village and mark the report seen *before* building the rest of the
+        # context, so the "unseen reports" badge in the shared header (built by
+        # VillageMixin.get_context_data() below) already reflects this view.
+        village = self.get_village()
+        report = get_object_or_404(
+            CombatReport.objects.select_related("origin_village", "destination_village"),
+            Q(origin_village=village) | Q(destination_village=village),
+            id=kwargs.get("report_id"),
+        )
+        if report.origin_village_id == village.id and not report.seen_attacker:
+            CombatReport.objects.filter(id=report.id).update(seen_attacker=True)
+            report.seen_attacker = True
+        elif report.destination_village_id == village.id and not report.seen_defender:
+            CombatReport.objects.filter(id=report.id).update(seen_defender=True)
+            report.seen_defender = True
+
+        context = super().get_context_data(**kwargs)
+        context["report"] = _report_entry(report, village)
+        return context
+
+
+combat_report_detail_view = CombatReportDetailView.as_view()
+
+
+class MarkReportsSeenView(View, VillageMixin):
+    def post(self, request, *args, **kwargs):
+        village = self.get_village()
+        CombatReport.objects.filter(origin_village=village, seen_attacker=False).update(seen_attacker=True)
+        CombatReport.objects.filter(destination_village=village, seen_defender=False).update(seen_defender=True)
+        return redirect("village:combat_reports", world_id=village.world.id, village_id=village.id)
+
+
+mark_reports_seen_view = MarkReportsSeenView.as_view()
+
+
+# Shared by both action queues below — running out of wood/clay/iron/population means the
+# same thing whether you're upgrading a building or recruiting troops. Each queue's
+# "queue_full" message differs (construction vs. recruitment), so that one stays per-view.
+_RESOURCE_ERRORS = {
     "not_enough_wood": _("Not enough wood."),
     "not_enough_clay": _("Not enough clay."),
     "not_enough_iron": _("Not enough iron."),
     "not_enough_population": _("Not enough population capacity. Upgrade your Farm first."),
 }
 
+_UPGRADE_ERRORS = {
+    **_RESOURCE_ERRORS,
+    "max_level": _("This building is already at its maximum level."),
+    "queue_full": _("The construction queue is full."),
+}
+
 
 class UpgradeBuildingView(View, VillageMixin):
     def post(self, request, *args, **kwargs):
-        village = self.get_context_data(**kwargs)["village"]
+        village = self.get_village()
         building_type = kwargs.get("building_type")
         building = village.get_building_by_type(building_type)
 
@@ -457,7 +548,7 @@ upgrade_building_view = UpgradeBuildingView.as_view()
 
 class CancelQueueItemView(View, VillageMixin):
     def get(self, request, *args, **kwargs):
-        village = self.get_context_data(**kwargs)["village"]
+        village = self.get_village()
         queue_item_id = kwargs.get("queue_item_id")
 
         ok, reason = village.cancel_queue_item(queue_item_id)
@@ -479,20 +570,17 @@ cancel_queue_item_view = CancelQueueItemView.as_view()
 
 
 _RECRUIT_ERRORS = {
+    **_RESOURCE_ERRORS,
     "building_not_built": _("Build this building first."),
     "invalid_quantity": _("Enter a quantity greater than zero."),
     "unknown_unit": _("Unknown unit type."),
     "queue_full": _("The recruitment queue is full."),
-    "not_enough_wood": _("Not enough wood."),
-    "not_enough_clay": _("Not enough clay."),
-    "not_enough_iron": _("Not enough iron."),
-    "not_enough_population": _("Not enough population capacity. Upgrade your Farm first."),
 }
 
 
 class RecruitTroopsView(View, VillageMixin):
     def post(self, request, *args, **kwargs):
-        village = self.get_context_data(**kwargs)["village"]
+        village = self.get_village()
         building_type = kwargs.get("building_type")
         building = village.get_building_by_type(building_type)
 
@@ -542,12 +630,29 @@ class SendTroopsView(View, VillageMixin):
     def get(self, request, *args, **kwargs):
         context = self.get_context_data(**kwargs)
         # Pre-fill from the map's "send troops here" link (village:target_x/target_y).
-        context["target_x"] = request.GET.get("target_x", "")
-        context["target_y"] = request.GET.get("target_y", "")
+        target_x = request.GET.get("target_x", "")
+        target_y = request.GET.get("target_y", "")
+        context["target_x"] = target_x
+        context["target_y"] = target_y
+
+        target_village_name = None
+        if target_x and target_y:
+            try:
+                target_village = Village.objects.filter(
+                    world=context["village"].world,
+                    x=int(target_x),
+                    y=int(target_y),
+                ).first()
+            except ValueError:
+                target_village = None
+            if target_village:
+                target_village_name = target_village.name
+        context["target_village_name"] = target_village_name
+
         return render(request, "village/send_troops.html", context)
 
     def post(self, request, *args, **kwargs):
-        village = self.get_context_data(**kwargs)["village"]
+        village = self.get_village()
 
         try:
             target_x = int(request.POST.get("target_x", ""))
