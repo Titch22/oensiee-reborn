@@ -272,6 +272,7 @@ def resolve_troop_movement(self, movement_id: int) -> None:
             units_sent=quantities,
             remaining_attacker=remaining_attacker,
             remaining_defender=remaining_defender,
+            defender_army_before=defender_army,
             wood=wood_looted,
             clay=clay_looted,
             iron=iron_looted,

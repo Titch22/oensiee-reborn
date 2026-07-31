@@ -595,6 +595,9 @@ class CombatReport(models.Model):
     # Attack-only — null for "support" reports.
     remaining_attacker = models.JSONField(null=True, blank=True)
     remaining_defender = models.JSONField(null=True, blank=True)
+    # The defender's army (own troops + stationed reinforcements) as it stood right before
+    # combat — attack-only, null for "support" reports.
+    defender_army_before = models.JSONField(null=True, blank=True)
     # Resources delivered (support) or looted (attack, 0 if not a win).
     wood = models.FloatField(default=0)
     clay = models.FloatField(default=0)

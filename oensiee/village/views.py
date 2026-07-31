@@ -110,12 +110,41 @@ def _format_army(army: dict[str, int] | None) -> list[dict[str, Any]] | None:
     ]
 
 
+def _report_outcome(report: CombatReport, direction: str) -> bool | None:
+    """Whether the viewing village won this battle, or None if not an attack report.
+
+    The attacker winning is a defeat from the defending village's own point of view, so
+    the raw "did the attacker win" result is flipped when direction == "received".
+    """
+    if report.movement_type != "attack" or report.remaining_defender is None:
+        return None
+    attacker_won = sum(report.remaining_defender.values()) == 0
+    return attacker_won if direction == "sent" else not attacker_won
+
+
+def _report_summary(report: CombatReport, village: Village) -> dict[str, Any]:
+    """Compact list-row formatting — no unit/resource detail, just enough to identify the
+    report and link to its full CombatReportDetailView page."""
+    direction = "sent" if report.origin_village_id == village.id else "received"
+    return {
+        "id": report.id,
+        "movement_type": report.movement_type,
+        "direction": direction,
+        "origin_name": report.origin_village.name,
+        "destination_name": report.destination_village.name,
+        "arrival_time": report.arrival_time,
+        "my_victory": _report_outcome(report, direction),
+    }
+
+
 def _report_entry(report: CombatReport, village: Village) -> dict[str, Any]:
+    """Full detail formatting for CombatReportDetailView."""
     direction = "sent" if report.origin_village_id == village.id else "received"
 
     # A totally-wiped-out attacker learns nothing about what defended the village — no
-    # scouting report for a failed attack, so hide the defender's remaining army entirely
-    # (not even a "0 troops" reveal) from the attacker's own view of this report.
+    # scouting report for a failed attack, so hide the defender's army entirely (starting
+    # composition and remaining, not even a "0 troops" reveal) from the attacker's own
+    # view of this report.
     attacker_wiped = report.movement_type == "attack" and not any((report.remaining_attacker or {}).values())
     hide_defender_info = direction == "sent" and attacker_wiped
 
@@ -126,7 +155,9 @@ def _report_entry(report: CombatReport, village: Village) -> dict[str, Any]:
         "origin_name": report.origin_village.name,
         "destination_name": report.destination_village.name,
         "arrival_time": report.arrival_time,
+        "my_victory": _report_outcome(report, direction),
         "units_sent": _format_army(report.units_sent),
+        "defender_army_before": None if hide_defender_info else _format_army(report.defender_army_before),
         "remaining_attacker": _format_army(report.remaining_attacker),
         "remaining_defender": None if hide_defender_info else _format_army(report.remaining_defender),
         "wood": report.wood,
@@ -417,11 +448,29 @@ class CombatReportsView(TemplateView, VillageMixin):
         reports = CombatReport.objects.filter(
             Q(origin_village=village) | Q(destination_village=village),
         ).select_related("origin_village", "destination_village")
-        context["reports"] = [_report_entry(report, village) for report in reports]
+        context["reports"] = [_report_summary(report, village) for report in reports]
         return context
 
 
 combat_reports_view = CombatReportsView.as_view()
+
+
+class CombatReportDetailView(TemplateView, VillageMixin):
+    template_name = "village/combat_report_detail.html"
+
+    def get_context_data(self, **kwargs) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        village = context["village"]
+        report = get_object_or_404(
+            CombatReport.objects.select_related("origin_village", "destination_village"),
+            Q(origin_village=village) | Q(destination_village=village),
+            id=kwargs.get("report_id"),
+        )
+        context["report"] = _report_entry(report, village)
+        return context
+
+
+combat_report_detail_view = CombatReportDetailView.as_view()
 
 
 # Shared by both action queues below — running out of wood/clay/iron/population means the

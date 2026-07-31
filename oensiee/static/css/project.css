@@ -828,9 +828,30 @@ a.btn:active {
   background: #2471a3;
 }
 
+.report-badge-victory {
+  background: #3a7a44;
+}
+
+.report-badge-defeat {
+  background: #6b1f1f;
+}
+
 .report-route {
   color: #2c1810;
   font-weight: 600;
+}
+
+.report-details-link {
+  display: inline-block;
+  color: #8b6914;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.report-details-link:hover {
+  color: #2c1810;
+  text-decoration: underline;
 }
 
 .report-time {
@@ -841,8 +862,21 @@ a.btn:active {
 
 .report-body {
   display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.report-row {
+  display: flex;
   flex-wrap: wrap;
   gap: 1.5rem;
+  padding-bottom: 1.1rem;
+  border-bottom: 1px solid rgba(139, 105, 20, 0.2);
+}
+
+.report-row:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
 }
 
 .report-army h3 {
