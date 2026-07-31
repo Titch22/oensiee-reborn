@@ -64,6 +64,11 @@
                   <span class="report-unit-empty">{% translate "None" %}</span>
                 {% endfor %}
               </div>
+              {% if report.defense_bonus_percent %}
+                <p class="report-wall-bonus">
+                  🧱 {% blocktranslate with bonus=report.defense_bonus_percent %}Wall bonus: +{{ bonus }}%{% endblocktranslate %}
+                </p>
+              {% endif %}
             </div>
           {% endif %}
         </div>

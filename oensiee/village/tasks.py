@@ -17,6 +17,7 @@ def _get_building_class(class_name: str):
             Headquarters,
             IronMine,
             TimberCamp,
+            Wall,
             Warehouse,
         )
         _BUILDING_CLASS_MAP = {
@@ -26,6 +27,7 @@ def _get_building_class(class_name: str):
             "IronMine": IronMine,
             "Farm": Farm,
             "Warehouse": Warehouse,
+            "Wall": Wall,
             "Barracks": Barracks,
         }
     return _BUILDING_CLASS_MAP.get(class_name)
@@ -216,7 +218,14 @@ def resolve_troop_movement(self, movement_id: int) -> None:
         for stationed in stationed_troops:
             defender_army[stationed.unit_type] = defender_army.get(stationed.unit_type, 0) + stationed.count
 
-        remaining_attacker, remaining_defender = resolve_combat(quantities, defender_army)
+        wall = defender_village.get_building_by_type("wall")
+        defense_multiplier = wall.get_defense_bonus_multiplier() if wall else 1.0
+
+        remaining_attacker, remaining_defender = resolve_combat(
+            quantities,
+            defender_army,
+            defense_multiplier=defense_multiplier,
+        )
 
         # Apply the defender's losses: resolve_combat() only returns an aggregate remaining
         # count per unit type, so the same survive ratio for that type is applied to every
@@ -273,6 +282,7 @@ def resolve_troop_movement(self, movement_id: int) -> None:
             remaining_attacker=remaining_attacker,
             remaining_defender=remaining_defender,
             defender_army_before=defender_army,
+            defense_multiplier=defense_multiplier,
             wood=wood_looted,
             clay=clay_looted,
             iron=iron_looted,

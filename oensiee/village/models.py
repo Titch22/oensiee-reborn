@@ -609,6 +609,8 @@ class CombatReport(models.Model):
     # The defender's army (own troops + stationed reinforcements) as it stood right before
     # combat — attack-only, null for "support" reports.
     defender_army_before = models.JSONField(null=True, blank=True)
+    # The defender's Wall bonus in effect during combat (1.0 = no bonus) — attack-only.
+    defense_multiplier = models.FloatField(default=1.0)
     # Resources delivered (support) or looted (attack, 0 if not a win).
     wood = models.FloatField(default=0)
     clay = models.FloatField(default=0)
@@ -1055,6 +1057,34 @@ class Warehouse(BaseBuilding):
         ]
 
 
+class Wall(BaseBuilding):
+    building_type = models.CharField(
+        max_length=100,
+        default="wall",
+        editable=False,
+    )
+
+    def get_defense_bonus_multiplier(self, at_level: int | None = None) -> float:
+        """Compounding defense multiplier from this wall's level — e.g. factor 1.05 means
+        +5% effective defense at level 1, ~2.65x at level 20."""
+        params = self.get_parameters()
+        factor = params.building_specific.get("defense_bonus_factor", 1.0)
+        level = self.current_level if at_level is None else at_level
+        return factor ** level
+
+    def misc_infos(self) -> list[dict]:
+        params = self.get_parameters()
+        return [
+            {
+                "label": _("Defense bonus"),
+                "rows": [
+                    {"level": level, "value": f"+{int((self.get_defense_bonus_multiplier(level) - 1) * 100)}%"}
+                    for level in range(1, params.max_level + 1)
+                ],
+            },
+        ]
+
+
 class BaseRecruitmentBuilding:
     """Shared base for recruitment buildings (Barracks, Stable, Workshop)."""
 
@@ -1212,5 +1242,6 @@ BUILDING_CLASSES = [
     IronMine,
     Farm,
     Warehouse,
+    Wall,
     Barracks,
 ]

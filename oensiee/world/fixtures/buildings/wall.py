@@ -16,6 +16,7 @@ wall = {
     "requirements": [
         {"building": "barracks", "level": 1},
     ],
-    "building_specific": {},
+    # Compounding defense multiplier: 1.05 ** level (+5% at level 1, ~2.65x at level 20).
+    "building_specific": {"defense_bonus_factor": 1.05},
     "information": _("Fortifies your village, boosting its defense against incoming attacks."),
 }

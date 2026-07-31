@@ -162,6 +162,9 @@ def _report_entry(report: CombatReport, village: Village) -> dict[str, Any]:
         "defender_army_before": None if hide_defender_info else _format_army(report.defender_army_before),
         "remaining_attacker": _format_army(report.remaining_attacker),
         "remaining_defender": None if hide_defender_info else _format_army(report.remaining_defender),
+        "defense_bonus_percent": (
+            None if hide_defender_info else round((report.defense_multiplier - 1) * 100)
+        ),
         "wood": report.wood,
         "clay": report.clay,
         "iron": report.iron,

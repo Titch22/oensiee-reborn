@@ -1030,6 +1030,13 @@ a.btn:active {
   font-style: italic;
 }
 
+.report-wall-bonus {
+  color: #6b4c2a;
+  font-size: 0.78rem;
+  font-weight: 600;
+  margin: 0.4rem 0 0;
+}
+
 .recruit-table tbody td {
   vertical-align: middle;
 }
