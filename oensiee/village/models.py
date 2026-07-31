@@ -1089,16 +1089,18 @@ class BaseRecruitmentBuilding:
     """Shared base for recruitment buildings (Barracks, Stable, Workshop)."""
 
     def get_training_time(self, unit_type: str, at_level: int | None = None) -> timedelta:
-        """Duration to train a single unit of `unit_type`, scaled by world speed and this
-        building's own level — each level beyond 1 gives a 5% training-time reduction.
-        Unlike construction (boosted by HQ level), recruitment is boosted by the training
-        building's own level.
+        """Duration to train a single unit of `unit_type`, scaled by world speed, this
+        building's own level (5%/level above 1), and the village's Headquarters level
+        (5%/level above 1, same village-wide discount construction gets from HQ) — so
+        recruitment keeps pace with build/production speed as the village develops.
         """
         unit = UNIT_PARAMETERS[unit_type]
         speed = self.village.world.speed_multiplier or 1
         level = self.current_level if at_level is None else at_level
         level_bonus = 1 + 0.05 * (level - 1) if level > 0 else 1
-        return unit.base_recruit_time / (speed * level_bonus)
+        headquarters_lvl = self.village.get_building_by_type("headquarters").current_level
+        hq_bonus = 1 + 0.05 * (headquarters_lvl - 1)
+        return unit.base_recruit_time / (speed * level_bonus * hq_bonus)
 
     def get_recruitment_queue(self) -> "RecruitmentQueue":
         return self.village.recruitment_queues.get(building_type=self.building_type)

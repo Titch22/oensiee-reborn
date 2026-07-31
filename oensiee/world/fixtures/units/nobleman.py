@@ -9,5 +9,5 @@ nobleman = {
     "defense_archer": 100,
     "speed": 35,
     "haul": 0,
-    "base_recruit_time": "3h",
+    "base_recruit_time": "45m",
 }

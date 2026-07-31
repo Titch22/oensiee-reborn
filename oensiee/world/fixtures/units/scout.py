@@ -9,5 +9,5 @@ scout = {
     "defense_archer": 2,
     "speed": 9,
     "haul": 0,
-    "base_recruit_time": "9m",
+    "base_recruit_time": "2m15s",
 }
