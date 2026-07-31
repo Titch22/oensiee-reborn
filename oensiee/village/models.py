@@ -21,6 +21,15 @@ logger = logging.getLogger(__name__)
 
 MAX_CONSTRUCTION_QUEUE_SIZE = 5
 MAX_RECRUITMENT_QUEUE_SIZE = 5
+TICKS_PER_HOUR = 60
+
+# Which resource field each production building feeds. Shared by
+# Village.get_production_rates() and BaseProductionBuilding.tick().
+RESOURCE_FIELD_BY_BUILDING_TYPE = {
+    "timber_camp": "wood",
+    "clay_pit": "clay",
+    "iron_mine": "iron",
+}
 
 BUILDING_NAMES = {
     "headquarters": _("Headquarters"),
@@ -90,16 +99,7 @@ class VillageManager(models.Manager):
             ).exists():
                 break
         created_village = super().create(*args, x=x, y=y, **kwargs)
-        existing_buildings = [
-            Headquarters,
-            TimberCamp,
-            ClayPit,
-            IronMine,
-            Farm,
-            Warehouse,
-            Barracks,
-        ]
-        for building in existing_buildings:
+        for building in BUILDING_CLASSES:
             building.objects.create(village=created_village)
 
         ConstructionQueue.objects.create(village=created_village)
@@ -150,20 +150,19 @@ class Village(models.Model):
             building.tick()
 
     def get_buildings(self) -> dict[str, "BaseBuilding"]:
-        buildings = {}
-        building_types = [
-            Headquarters,
-            TimberCamp,
-            ClayPit,
-            IronMine,
-            Farm,
-            Warehouse,
-            Barracks,
-        ]
-        for building_type in building_types:
-            building = building_type.objects.get(village=self)
-            buildings[building_type.__name__] = building
-        return buildings
+        """Every building for this village, keyed by class name.
+
+        Cached on the instance — buildings are only ever created once, at village
+        creation, so this can't go stale within a request (unlike get_population(), which
+        reads mutable troop/queue state and is deliberately left uncached).
+        """
+        if not hasattr(self, "_buildings_cache"):
+            buildings = {}
+            for building_type in BUILDING_CLASSES:
+                building = building_type.objects.get(village=self)
+                buildings[building_type.__name__] = building
+            self._buildings_cache = buildings
+        return self._buildings_cache
 
     def get_building(self, building_type: str) -> "BaseBuilding | None":
         buildings = self.get_buildings()
@@ -227,14 +226,9 @@ class Village(models.Model):
 
     def get_production_rates(self) -> dict[str, int]:
         """Hourly production rate for wood/clay/iron, from their respective buildings."""
-        resource_field_by_building_type = {
-            "timber_camp": "wood",
-            "clay_pit": "clay",
-            "iron_mine": "iron",
-        }
-        rates = dict.fromkeys(resource_field_by_building_type.values(), 0)
+        rates = dict.fromkeys(RESOURCE_FIELD_BY_BUILDING_TYPE.values(), 0)
         for building in self.get_buildings().values():
-            field = resource_field_by_building_type.get(building.building_type)
+            field = RESOURCE_FIELD_BY_BUILDING_TYPE.get(building.building_type)
             if field:
                 rates[field] = building.get_hourly_production()
         return rates
@@ -940,18 +934,12 @@ class BaseProductionBuilding:
     def tick(self):
         production_amount_per_hour = self.get_hourly_production()
 
-        # Could be a global env variable
-        ticks_per_hour = 60
         production_amount = round(
-            production_amount_per_hour / ticks_per_hour,
+            production_amount_per_hour / TICKS_PER_HOUR,
             2,
         )  # 1 each minute
 
-        resource_field = {
-            "timber_camp": "wood",
-            "clay_pit": "clay",
-            "iron_mine": "iron",
-        }.get(self.building_type)
+        resource_field = RESOURCE_FIELD_BY_BUILDING_TYPE.get(self.building_type)
 
         if resource_field is None:
             return
@@ -1196,3 +1184,16 @@ class Barracks(BaseRecruitmentBuilding, BaseBuilding):
         default="barracks",
         editable=False,
     )
+
+
+# Every building a village is auto-created with (VillageManager.create()) and the full set
+# Village.get_buildings() looks up — one shared list so the two can't drift apart.
+BUILDING_CLASSES = [
+    Headquarters,
+    TimberCamp,
+    ClayPit,
+    IronMine,
+    Farm,
+    Warehouse,
+    Barracks,
+]

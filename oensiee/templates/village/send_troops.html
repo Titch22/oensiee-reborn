@@ -9,6 +9,7 @@
   {% include "components/village_header.html" %}
 
   <div class="send-troops-section">
+    <a class="building-back-link" href="{% url 'village:detail' village.world.id village.id %}">&larr; {{ village.name }}</a>
     <h1>{% translate "Send troops" %}</h1>
 
     {% if troops %}

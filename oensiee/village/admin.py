@@ -42,12 +42,11 @@ class BaseBuildingInline(admin.TabularInline):
 
     # common sensible candidate fields for building inlines
     _candidates = (
-        "name",
         "building_type",
         "current_level",
-        "is_updating",
+        "is_upgrading",
+        "upgrade_finished_time",
         "village",
-        "owner",
     )
 
 

@@ -1,15 +1,19 @@
 /* These styles are generated from project.scss. */
 
-.alert-debug {
-  color: black;
-  background-color: white;
-  border-color: #d6e9c6;
-}
-
 .alert-error {
   color: #b94a48;
   background-color: #f2dede;
   border-color: #eed3d7;
+}
+
+table.world {
+  width: 100%;
+}
+
+table.world tbody tr td,
+table.world thead tr th {
+  text-align: center;
+  vertical-align: middle;
 }
 
 /*
@@ -43,16 +47,6 @@ li.worlds:before {
 
 li.worlds.joined:before {
   content: "🏘" !important;
-}
-
-table.world {
-  width: 100%;
-}
-
-table.world tbody tr td,
-table.world thead tr th {
-  text-align: center;
-  vertical-align: middle;
 }
 
 /*
@@ -603,7 +597,6 @@ a.btn:active {
 
 .building-information h2,
 .building-requirements h2,
-.building-levels-section h2,
 .building-misc-section h2 {
   color: #2c1810;
   border-bottom: 2px solid #8b6914;
@@ -656,7 +649,6 @@ a.btn:active {
   background: rgba(178, 34, 34, 0.08);
 }
 
-.building-levels-table tbody tr.current-level-row,
 .building-misc-table tbody tr.current-level-row {
   background-color: rgba(139, 105, 20, 0.15);
   font-weight: 600;
@@ -867,12 +859,18 @@ a.btn:active {
   gap: 0.5rem;
 }
 
-.report-unit {
+/* Shared "chip" look for .report-unit/.troop-item (see .troop-item below) — same
+   background/border/radius, each keeps its own padding/gap/font-size. */
+.report-unit,
+.troop-item {
   display: flex;
   align-items: center;
   background: rgba(139, 105, 20, 0.08);
   border: 1px solid #c4a46b;
   border-radius: 6px;
+}
+
+.report-unit {
   padding: 0.2rem 0.55rem;
   font-size: 0.82rem;
 }
@@ -979,12 +977,7 @@ a.btn:active {
 }
 
 .troop-item {
-  display: flex;
-  align-items: center;
   gap: 0.5rem;
-  background: rgba(139, 105, 20, 0.08);
-  border: 1px solid #c4a46b;
-  border-radius: 6px;
   padding: 0.4rem 0.75rem;
 }
 

@@ -20,13 +20,3 @@ class WorldAdmin(admin.ModelAdmin):
     list_display = ("id", "name", "width", "height", "speed_multiplier")
     inlines = (VillageInline,)
     search_fields = ("name",)
-
-    def save_model(self, request, obj, form, change):
-        if change:
-            obj.save()
-        else:
-            new_obj = World.objects.create(
-                **form.cleaned_data,
-            )
-            obj.pk = new_obj.pk
-            obj.save()

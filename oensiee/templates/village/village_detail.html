@@ -6,7 +6,7 @@
 {% block bodyclass %}village-page{% endblock bodyclass %}
 
 {% block content %}
-  {% include "components/village_name.html" %}
+  {% include "components/village_identity.html" %}
 
   <div class="village-columns">
     <div class="village-column-main">
@@ -14,7 +14,9 @@
 
       <div class="buildings-section">
         <h2>{% translate "Buildings" %}</h2>
-        {% include "components/table.html" with table_class="table buildings-table" %}
+        <div class="table-scroll">
+          {% include "components/table.html" with table_class="table buildings-table" %}
+        </div>
       </div>
     </div>
 

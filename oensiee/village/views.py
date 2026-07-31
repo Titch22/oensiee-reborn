@@ -136,16 +136,24 @@ def _report_entry(report: CombatReport, village: Village) -> dict[str, Any]:
 
 
 class VillageMixin(LoginRequiredMixin, ContextMixin):
-    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        context = super().get_context_data(**kwargs)
-        village_id = self.kwargs.get("village_id")
-        world_id = self.kwargs.get("world_id")
-        village = get_object_or_404(
+    def get_village(self) -> Village:
+        """Look up the owned village from the URL kwargs, with no extra context built.
+
+        Use this directly (instead of get_context_data()) in POST-only/action views that
+        just need the Village object to validate against and redirect afterward — building
+        the full dashboard context (buildings, queue, troops, movements...) only to throw
+        it away is wasteful.
+        """
+        return get_object_or_404(
             Village,
-            id=village_id,
-            world__id=world_id,
+            id=self.kwargs.get("village_id"),
+            world__id=self.kwargs.get("world_id"),
             owner=self.request.user,
         )
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        village = self.get_village()
         context["village"] = village
 
         buildings = village.get_buildings()
@@ -304,7 +312,7 @@ class VillageDetailView(TemplateView, VillageMixin):
     template_name = "village/village_detail.html"
 
     def post(self, request, *args, **kwargs):
-        village = self.get_context_data(**kwargs)["village"]
+        village = self.get_village()
         village_form = VillageNameForm(request.POST, instance=village)
         if village_form.is_valid():
             village_form.save()
@@ -416,19 +424,26 @@ class CombatReportsView(TemplateView, VillageMixin):
 combat_reports_view = CombatReportsView.as_view()
 
 
-_UPGRADE_ERRORS = {
-    "max_level": _("This building is already at its maximum level."),
-    "queue_full": _("The construction queue is full."),
+# Shared by both action queues below — running out of wood/clay/iron/population means the
+# same thing whether you're upgrading a building or recruiting troops. Each queue's
+# "queue_full" message differs (construction vs. recruitment), so that one stays per-view.
+_RESOURCE_ERRORS = {
     "not_enough_wood": _("Not enough wood."),
     "not_enough_clay": _("Not enough clay."),
     "not_enough_iron": _("Not enough iron."),
     "not_enough_population": _("Not enough population capacity. Upgrade your Farm first."),
 }
 
+_UPGRADE_ERRORS = {
+    **_RESOURCE_ERRORS,
+    "max_level": _("This building is already at its maximum level."),
+    "queue_full": _("The construction queue is full."),
+}
+
 
 class UpgradeBuildingView(View, VillageMixin):
     def post(self, request, *args, **kwargs):
-        village = self.get_context_data(**kwargs)["village"]
+        village = self.get_village()
         building_type = kwargs.get("building_type")
         building = village.get_building_by_type(building_type)
 
@@ -457,7 +472,7 @@ upgrade_building_view = UpgradeBuildingView.as_view()
 
 class CancelQueueItemView(View, VillageMixin):
     def get(self, request, *args, **kwargs):
-        village = self.get_context_data(**kwargs)["village"]
+        village = self.get_village()
         queue_item_id = kwargs.get("queue_item_id")
 
         ok, reason = village.cancel_queue_item(queue_item_id)
@@ -479,20 +494,17 @@ cancel_queue_item_view = CancelQueueItemView.as_view()
 
 
 _RECRUIT_ERRORS = {
+    **_RESOURCE_ERRORS,
     "building_not_built": _("Build this building first."),
     "invalid_quantity": _("Enter a quantity greater than zero."),
     "unknown_unit": _("Unknown unit type."),
     "queue_full": _("The recruitment queue is full."),
-    "not_enough_wood": _("Not enough wood."),
-    "not_enough_clay": _("Not enough clay."),
-    "not_enough_iron": _("Not enough iron."),
-    "not_enough_population": _("Not enough population capacity. Upgrade your Farm first."),
 }
 
 
 class RecruitTroopsView(View, VillageMixin):
     def post(self, request, *args, **kwargs):
-        village = self.get_context_data(**kwargs)["village"]
+        village = self.get_village()
         building_type = kwargs.get("building_type")
         building = village.get_building_by_type(building_type)
 
@@ -547,7 +559,7 @@ class SendTroopsView(View, VillageMixin):
         return render(request, "village/send_troops.html", context)
 
     def post(self, request, *args, **kwargs):
-        village = self.get_context_data(**kwargs)["village"]
+        village = self.get_village()
 
         try:
             target_x = int(request.POST.get("target_x", ""))
