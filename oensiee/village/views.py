@@ -202,6 +202,7 @@ class VillageMixin(LoginRequiredMixin, ContextMixin):
         context["current_population"] = village.get_population()
         context["production_rates"] = village.get_production_rates()
         context["unseen_reports_count"] = village.get_unseen_reports_count()
+        context["power_points"] = village.get_power_points()
 
         queue_items = list(village.queue.items.all())
         construction_queue = []

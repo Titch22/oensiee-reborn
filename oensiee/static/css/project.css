@@ -199,6 +199,16 @@ a.btn:active {
   padding: 0.2rem 0.65rem;
 }
 
+.village-power-badge {
+  color: #e8c98a;
+  font-size: 0.78rem;
+  letter-spacing: 0.03em;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(196, 164, 107, 0.4);
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+}
+
 .village-map-link {
   color: #f5deb3;
   font-size: 0.78rem;

@@ -91,6 +91,24 @@ RECRUITABLE_UNITS = {
 # their sections simply never appear until they're implemented.
 RESEARCH_BUILDING_TYPES = ["barracks", "stable", "workshop"]
 
+# Per-building-type weight for Village.get_power_points(), reflecting the intended
+# hierarchy: Headquarters > Smithy > resource/recruitment buildings > everything else.
+# Unlisted building types (e.g. Wall) fall back to the "everything else" weight.
+BUILDING_POWER_WEIGHTS = {
+    "headquarters": 5,
+    "smithy": 4,
+    "timber_camp": 2,
+    "clay_pit": 2,
+    "iron_mine": 2,
+    "farm": 2,
+    "warehouse": 2,
+    "barracks": 2,
+    "stable": 2,
+    "workshop": 2,
+    "academy": 2,
+}
+BUILDING_POWER_WEIGHT_DEFAULT = 1
+
 
 class VillageManager(models.Manager):
     def create(self, *args, **kwargs):
@@ -257,6 +275,19 @@ class Village(models.Model):
         return (
             self.combat_reports_sent.filter(seen_attacker=False).count()
             + self.combat_reports_received.filter(seen_defender=False).count()
+        )
+
+    def get_power_points(self) -> int:
+        """Rough estimate of this village's overall development, for comparing villages
+        at a glance. Each building contributes weight * level**2 — squared so a building's
+        contribution compounds with its level rather than growing linearly — where weight
+        reflects the building's importance (Headquarters > Smithy > resource/recruitment
+        buildings > everything else, per BUILDING_POWER_WEIGHTS). A building at level 0
+        (not yet built) contributes nothing."""
+        return sum(
+            BUILDING_POWER_WEIGHTS.get(building.building_type, BUILDING_POWER_WEIGHT_DEFAULT)
+            * building.current_level**2
+            for building in self.get_buildings().values()
         )
 
     def build_table_columns(self):

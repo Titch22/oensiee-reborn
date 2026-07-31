@@ -4,6 +4,7 @@
   <div class="village-identity">
     <h1><span class="village-icon">🏰</span>{{ village.name }}</h1>
     <span class="village-coords-badge">📍 {{ village.x }}|{{ village.y }}</span>
+    <span class="village-power-badge" title="{% translate 'Power' %}">⚔ {{ power_points }}</span>
     <a class="village-map-link" href="{% url 'world:map' village.world.id %}">🗺️ {% translate "View on map" %}</a>
     <a class="village-map-link{% if unseen_reports_count %} village-map-link-unseen{% endif %}" href="{% url 'village:combat_reports' village.world.id village.id %}">
       📜 {% translate "Combat reports" %}
