@@ -10,4 +10,13 @@ axeman = {
     "speed": 18,
     "haul": 10,
     "base_recruit_time": "6m",
+    "unlocked_default": False,
+    "requirements": [
+        {"building": "smithy", "level": 1},
+        {"building": "barracks", "level": 1},
+    ],
+    "unlock_wood": 200,
+    "unlock_clay": 150,
+    "unlock_iron": 150,
+    "unlock_time": "8m",
 }

@@ -10,4 +10,13 @@ ram = {
     "speed": 30,
     "haul": 0,
     "base_recruit_time": "8m45s",
+    "unlocked_default": False,
+    "requirements": [
+        {"building": "smithy", "level": 5},
+        {"building": "workshop", "level": 3},
+    ],
+    "unlock_wood": 1200,
+    "unlock_clay": 900,
+    "unlock_iron": 900,
+    "unlock_time": "25m",
 }

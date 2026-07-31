@@ -10,4 +10,13 @@ light_cavalry = {
     "speed": 10,
     "haul": 80,
     "base_recruit_time": "8m30s",
+    "unlocked_default": False,
+    "requirements": [
+        {"building": "smithy", "level": 4},
+        {"building": "stable", "level": 3},
+    ],
+    "unlock_wood": 700,
+    "unlock_clay": 500,
+    "unlock_iron": 900,
+    "unlock_time": "22m",
 }

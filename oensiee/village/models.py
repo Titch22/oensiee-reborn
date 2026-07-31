@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 
 MAX_CONSTRUCTION_QUEUE_SIZE = 5
 MAX_RECRUITMENT_QUEUE_SIZE = 5
+MAX_UNLOCK_QUEUE_SIZE = 5
 TICKS_PER_HOUR = 60
 
 # Which resource field each production building feeds. Shared by
@@ -102,8 +103,15 @@ class VillageManager(models.Manager):
         for building in BUILDING_CLASSES:
             building.objects.create(village=created_village)
 
+        default_unlocked = [
+            unit_type for unit_type, unit in UNIT_PARAMETERS.items() if unit.unlocked_default
+        ]
+        Village.objects.filter(id=created_village.id).update(unlocked_units=default_unlocked)
+        created_village.unlocked_units = default_unlocked
+
         ConstructionQueue.objects.create(village=created_village)
         RecruitmentQueue.objects.create(village=created_village, building_type="barracks")
+        UnitUnlockQueue.objects.create(village=created_village)
 
         return created_village
 
@@ -135,6 +143,8 @@ class Village(models.Model):
         null=True,
         blank=True,
     )
+
+    unlocked_units = models.JSONField(default=list, blank=True)
 
     objects = VillageManager()
 
@@ -484,6 +494,59 @@ class RecruitmentQueueItem(models.Model):
 
     def __str__(self):
         return f"{self.completed}/{self.quantity} {self.unit_type} in {self.queue.village.name}"
+
+
+class UnitUnlockQueue(models.Model):
+    """One per village — unit-unlock research happens one at a time, FIFO, independent
+    of any RecruitmentQueue."""
+
+    id = models.AutoField(primary_key=True)
+    village = models.OneToOneField(
+        Village,
+        on_delete=models.CASCADE,
+        related_name="unlock_queue",
+    )
+
+    def __str__(self):
+        return f"Unit unlock queue for {self.village.name}"
+
+    def start_next_queued_item(self) -> None:
+        """Start the next pending unlock research, if none is active."""
+        if self.items.filter(finish_time__isnull=False).exists():
+            return
+
+        next_item = self.items.filter(finish_time__isnull=True).first()
+        if next_item is None:
+            return
+
+        smithy = self.village.get_building_by_type("smithy")
+        if smithy is None:
+            next_item.delete()
+            return
+
+        smithy.start_queued_research(next_item)
+
+
+class UnitUnlockQueueItem(models.Model):
+    """One unlock-research order for a single unit_type — no quantity/completed
+    counters, unlike RecruitmentQueueItem, since unlocking is a one-time event."""
+
+    id = models.AutoField(primary_key=True)
+    queue = models.ForeignKey(
+        UnitUnlockQueue,
+        on_delete=models.CASCADE,
+        related_name="items",
+    )
+    unit_type = models.CharField(max_length=100)
+    queued_at = models.DateTimeField(auto_now_add=True)
+    finish_time = models.DateTimeField(null=True, blank=True)
+    celery_task_id = models.CharField(max_length=255, null=True, blank=True)
+
+    class Meta:
+        ordering = ["queued_at", "id"]
+
+    def __str__(self):
+        return f"unlock {self.unit_type} in {self.queue.village.name}"
 
 
 class TroopMovement(models.Model):
@@ -1141,7 +1204,8 @@ class BaseRecruitmentBuilding:
         """Check whether `quantity` of `unit_type` can be queued for training here.
 
         Returns (True, "") on success, or (False, reason_key) on failure.
-        Reason keys: building_not_built | invalid_quantity | unknown_unit | queue_full |
+        Reason keys: building_not_built | invalid_quantity | unknown_unit | unit_locked |
+                     building_level_too_low_<building>_<level> | queue_full |
                      not_enough_wood | not_enough_clay | not_enough_iron | not_enough_population
         """
         if self.current_level <= 0:
@@ -1155,6 +1219,16 @@ class BaseRecruitmentBuilding:
             return False, "unknown_unit"
 
         village = self.village
+
+        if unit_type not in village.unlocked_units:
+            return False, "unit_locked"
+
+        for req in unit.requirements:
+            if req["building"] == "smithy":
+                continue
+            req_building = village.get_building_by_type(req["building"])
+            if not req_building or req_building.current_level < req["level"]:
+                return False, f"building_level_too_low_{req['building']}_{req['level']}"
 
         if self.get_recruitment_queue().items.count() >= MAX_RECRUITMENT_QUEUE_SIZE:
             return False, "queue_full"
@@ -1235,6 +1309,142 @@ class Barracks(BaseRecruitmentBuilding, BaseBuilding):
     )
 
 
+class Smithy(BaseBuilding):
+    """Researches unit unlocks — no production, no recruitment queue of its own, just
+    its own one-at-a-time UnitUnlockQueue (mirrors ConstructionQueue/RecruitmentQueue
+    being separate, independently-shaped queue systems)."""
+
+    building_type = models.CharField(
+        max_length=100,
+        default="smithy",
+        editable=False,
+    )
+
+    def get_unlock_time(self, unit_type: str) -> timedelta:
+        """No level_bonus/hq_bonus — unlocking is a one-time event, not a repeatable
+        production/training action."""
+        unit = UNIT_PARAMETERS[unit_type]
+        speed = self.village.world.speed_multiplier or 1
+        return unit.unlock_time / speed
+
+    def get_unlock_queue(self) -> "UnitUnlockQueue":
+        return self.village.unlock_queue
+
+    def get_smithy_requirement(self, unit_type: str) -> int:
+        """Minimum Smithy level required before `unit_type` can be queued for research.
+        0 if the unit has no smithy requirement entry."""
+        unit = UNIT_PARAMETERS[unit_type]
+        for req in unit.requirements:
+            if req["building"] == "smithy":
+                return req["level"]
+        return 0
+
+    def is_researching(self, unit_type: str) -> bool:
+        return self.get_unlock_queue().items.filter(unit_type=unit_type).exists()
+
+    def can_research(self, unit_type: str) -> tuple[bool, str]:
+        """Check whether `unit_type` can be queued for unlock research here.
+
+        Returns (True, "") on success, or (False, reason_key) on failure.
+        Reason keys: building_not_built | unknown_unit | already_unlocked |
+                     already_researching | queue_full | requirement_smithy_<level> |
+                     not_enough_wood | not_enough_clay | not_enough_iron
+        """
+        if self.current_level <= 0:
+            return False, "building_not_built"
+
+        unit = UNIT_PARAMETERS.get(unit_type)
+        if unit is None:
+            return False, "unknown_unit"
+
+        village = self.village
+        if unit_type in village.unlocked_units:
+            return False, "already_unlocked"
+
+        if self.is_researching(unit_type):
+            return False, "already_researching"
+
+        if self.get_unlock_queue().items.count() >= MAX_UNLOCK_QUEUE_SIZE:
+            return False, "queue_full"
+
+        required_level = self.get_smithy_requirement(unit_type)
+        if self.current_level < required_level:
+            return False, f"requirement_smithy_{required_level}"
+
+        if village.wood < unit.unlock_wood:
+            return False, "not_enough_wood"
+        if village.clay < unit.unlock_clay:
+            return False, "not_enough_clay"
+        if village.iron < unit.unlock_iron:
+            return False, "not_enough_iron"
+
+        return True, ""
+
+    def do_research(self, unit_type: str) -> None:
+        """Deduct resources and enqueue `unit_type` for unlock research.
+
+        Caller must verify can_research() first. Starts immediately if the unlock
+        queue is otherwise idle, otherwise waits its turn.
+        """
+        unit = UNIT_PARAMETERS[unit_type]
+
+        Village.objects.filter(id=self.village.id).update(
+            wood=models.F("wood") - unit.unlock_wood,
+            clay=models.F("clay") - unit.unlock_clay,
+            iron=models.F("iron") - unit.unlock_iron,
+        )
+
+        queue = self.get_unlock_queue()
+        UnitUnlockQueueItem.objects.create(queue=queue, unit_type=unit_type)
+
+        queue.start_next_queued_item()
+
+    def start_queued_research(self, queue_item: "UnitUnlockQueueItem") -> None:
+        """Schedule the Celery completion of this unlock research. Uses filter().update()
+        rather than queue_item.save() so a concurrent cancel degrades to a no-op instead
+        of crashing, mirroring start_queued_recruitment()."""
+        from oensiee.village.tasks import complete_unit_unlock  # lazy to avoid circular import
+
+        finish_time = timezone.now() + self.get_unlock_time(queue_item.unit_type)
+
+        updated = UnitUnlockQueueItem.objects.filter(id=queue_item.id).update(
+            finish_time=finish_time,
+        )
+        if not updated:
+            return
+
+        result = complete_unit_unlock.apply_async(
+            args=[self.id, queue_item.id],
+            eta=finish_time,
+        )
+        UnitUnlockQueueItem.objects.filter(id=queue_item.id).update(celery_task_id=result.id)
+
+    def get_research_status(self) -> list[dict]:
+        """All non-militia units with their unlock state (per village.unlocked_units,
+        the single source of truth for lock state — units unlocked by default were
+        already seeded into it at village creation), for the building detail page's
+        research UI."""
+        village = self.village
+        researching_types = set(
+            self.get_unlock_queue().items.values_list("unit_type", flat=True),
+        )
+        status = []
+        for unit_type in UNIT_PARAMETERS:
+            if unit_type == "militia":
+                continue
+            required = self.get_smithy_requirement(unit_type)
+            status.append(
+                {
+                    "unit_type": unit_type,
+                    "unlocked": unit_type in village.unlocked_units,
+                    "researching": unit_type in researching_types,
+                    "smithy_level_required": required,
+                    "smithy_level_met": self.current_level >= required,
+                },
+            )
+        return status
+
+
 # Every building a village is auto-created with (VillageManager.create()) and the full set
 # Village.get_buildings() looks up — one shared list so the two can't drift apart.
 BUILDING_CLASSES = [
@@ -1246,4 +1456,5 @@ BUILDING_CLASSES = [
     Warehouse,
     Wall,
     Barracks,
+    Smithy,
 ]

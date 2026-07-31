@@ -10,4 +10,13 @@ catapult = {
     "speed": 30,
     "haul": 0,
     "base_recruit_time": "12m30s",
+    "unlocked_default": False,
+    "requirements": [
+        {"building": "smithy", "level": 7},
+        {"building": "workshop", "level": 5},
+    ],
+    "unlock_wood": 1800,
+    "unlock_clay": 2000,
+    "unlock_iron": 700,
+    "unlock_time": "35m",
 }

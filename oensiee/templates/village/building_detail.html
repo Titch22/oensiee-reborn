@@ -64,6 +64,61 @@
     </div>
   {% endfor %}
 
+  {% if research_units %}
+    <div class="research-section">
+      <h2>{% translate "Research Units" %}</h2>
+      <div class="table-scroll">
+        <table class="table research-table">
+          <thead>
+            <tr>
+              <th>{% translate "Unit" %}</th>
+              <th>{% translate "Wood" %}</th>
+              <th>{% translate "Clay" %}</th>
+              <th>{% translate "Iron" %}</th>
+              <th>{% translate "Research time" %}</th>
+              <th>{% translate "Requirement" %}</th>
+              <th>{% translate "Status" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for unit in research_units %}
+              <tr class="research-row">
+                <td class="unit-name-cell">
+                  {% if unit.image %}<img class="unit-icon" src="{{ unit.image }}" alt="">{% endif %}
+                  {{ unit.name }}
+                </td>
+                <td>{{ unit.wood }}</td>
+                <td>{{ unit.clay }}</td>
+                <td>{{ unit.iron }}</td>
+                <td>{{ unit.unlock_time }}</td>
+                <td class="{% if unit.smithy_level_met %}requirement-met{% else %}requirement-unmet{% endif %}">
+                  {% translate "Smithy level" %} {{ unit.smithy_level_required }}
+                </td>
+                <td>
+                  {% if unit.unlocked %}
+                    {% translate "Unlocked" %}
+                  {% elif unit.researching %}
+                    {% translate "Researching…" %}
+                  {% else %}
+                    <form method="post" action="{% url 'village:research_unit' village.world.id village.id %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="unit_type" value="{{ unit.unit_type }}">
+                      <button type="submit"
+                              class="btn btn-sm btn-outline-secondary"
+                              {% if not unit.smithy_level_met %}disabled{% endif %}>
+                        {% translate "Research" %}
+                      </button>
+                    </form>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+
   {% if recruitable_units %}
     <div class="recruit-section">
       <h2>{% translate "Recruit Troops" %}</h2>
@@ -99,7 +154,7 @@
           </thead>
           <tbody>
             {% for unit in recruitable_units %}
-              <tr class="recruit-row"
+              <tr class="recruit-row {% if unit.locked %}recruit-row-locked{% endif %}"
                   data-unit-type="{{ unit.unit_type }}"
                   data-wood-cost="{{ unit.wood }}"
                   data-clay-cost="{{ unit.clay }}"
@@ -121,21 +176,27 @@
                 <td>{{ unit.pop }}</td>
                 <td>{{ unit.training_time }}</td>
                 <td class="recruit-quantity-cell">
-                  <input type="number"
-                         min="0"
-                         max="{{ unit.max_quantity }}"
-                         step="1"
-                         name="quantity_{{ unit.unit_type }}"
-                         id="quantity_{{ unit.unit_type }}"
-                         class="recruit-quantity-input"
-                         placeholder="0"
-                         {% if recruit_hint %}disabled{% endif %}>
-                  <button type="button"
-                          class="recruit-max-button"
-                          data-target="quantity_{{ unit.unit_type }}"
-                          data-max="{{ unit.max_quantity }}"
-                          {% if recruit_hint %}disabled{% endif %}>{% translate "MAX" %}</button>
-                  <span class="recruit-max-hint">({{ unit.max_quantity }} {% translate "max" %})</span>
+                  {% if unit.locked %}
+                    <span class="recruit-locked-hint">
+                      {% translate "Locked — research in the Smithy first." %}
+                    </span>
+                  {% else %}
+                    <input type="number"
+                           min="0"
+                           max="{{ unit.max_quantity }}"
+                           step="1"
+                           name="quantity_{{ unit.unit_type }}"
+                           id="quantity_{{ unit.unit_type }}"
+                           class="recruit-quantity-input"
+                           placeholder="0"
+                           {% if recruit_hint %}disabled{% endif %}>
+                    <button type="button"
+                            class="recruit-max-button"
+                            data-target="quantity_{{ unit.unit_type }}"
+                            data-max="{{ unit.max_quantity }}"
+                            {% if recruit_hint %}disabled{% endif %}>{% translate "MAX" %}</button>
+                    <span class="recruit-max-hint">({{ unit.max_quantity }} {% translate "max" %})</span>
+                  {% endif %}
                 </td>
               </tr>
             {% endfor %}

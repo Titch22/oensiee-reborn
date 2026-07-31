@@ -10,4 +10,10 @@ militia = {
     "speed": 0.02,
     "haul": 0,
     "base_recruit_time": "1s",
+    "unlocked_default": True,
+    "requirements": [],
+    "unlock_wood": 0,
+    "unlock_clay": 0,
+    "unlock_iron": 0,
+    "unlock_time": "0s",
 }

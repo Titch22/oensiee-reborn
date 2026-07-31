@@ -16,6 +16,7 @@ def _get_building_class(class_name: str):
             Farm,
             Headquarters,
             IronMine,
+            Smithy,
             TimberCamp,
             Wall,
             Warehouse,
@@ -29,6 +30,7 @@ def _get_building_class(class_name: str):
             "Warehouse": Warehouse,
             "Wall": Wall,
             "Barracks": Barracks,
+            "Smithy": Smithy,
         }
     return _BUILDING_CLASS_MAP.get(class_name)
 
@@ -129,6 +131,41 @@ def complete_unit_training(
         queue = item.queue
         RecruitmentQueueItem.objects.filter(id=item.id).delete()
         queue.start_next_queued_item()
+
+
+@shared_task(bind=True, max_retries=3)
+def complete_unit_unlock(self, smithy_id: int, queue_item_id: int) -> None:
+    """Finalise a unit unlock: add the unit_type to the village's unlocked_units list,
+    remove the queue item, and start the next queued research for this village.
+
+    Scheduled with eta= by Smithy.start_queued_research(). The filter().update() on
+    finish_time__isnull=False acts as the idempotency guard (mirrors
+    complete_building_upgrade's is_upgrading=True->False guard): a re-delivered task
+    finds finish_time already cleared and no-ops.
+    """
+    from oensiee.village.models import Smithy, UnitUnlockQueueItem, Village  # lazy to avoid circular import
+
+    updated = UnitUnlockQueueItem.objects.filter(
+        id=queue_item_id,
+        finish_time__isnull=False,
+    ).update(finish_time=None)
+
+    if not updated:
+        return
+
+    item = UnitUnlockQueueItem.objects.filter(id=queue_item_id).first()
+    smithy = Smithy.objects.filter(id=smithy_id).first()
+    if item is None or smithy is None:
+        return
+
+    village = Village.objects.get(id=smithy.village_id)
+    if item.unit_type not in village.unlocked_units:
+        village.unlocked_units = [*village.unlocked_units, item.unit_type]
+        village.save(update_fields=["unlocked_units"])
+
+    queue = item.queue
+    UnitUnlockQueueItem.objects.filter(id=item.id).delete()
+    queue.start_next_queued_item()
 
 
 @shared_task(bind=True, max_retries=3)

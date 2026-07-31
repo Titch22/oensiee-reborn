@@ -10,4 +10,10 @@ spear_fighter = {
     "speed": 18,
     "haul": 25,
     "base_recruit_time": "4m15s",
+    "unlocked_default": True,
+    "requirements": [],
+    "unlock_wood": 0,
+    "unlock_clay": 0,
+    "unlock_iron": 0,
+    "unlock_time": "0s",
 }

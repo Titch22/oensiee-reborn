@@ -34,6 +34,12 @@ class UnitParameters:
     speed: float
     haul: int
     base_recruit_time: timedelta
+    unlocked_default: bool
+    requirements: list
+    unlock_wood: int
+    unlock_clay: int
+    unlock_iron: int
+    unlock_time: timedelta
 
 
 # Barracks: spear_fighter, swordsman, axeman, archer
@@ -72,6 +78,12 @@ def _make_params(slug: str, u: dict) -> UnitParameters:
         speed=u["speed"],
         haul=u["haul"],
         base_recruit_time=parse_duration(u["base_recruit_time"]),
+        unlocked_default=u.get("unlocked_default", False),
+        requirements=u.get("requirements", []),
+        unlock_wood=u.get("unlock_wood", 0),
+        unlock_clay=u.get("unlock_clay", 0),
+        unlock_iron=u.get("unlock_iron", 0),
+        unlock_time=parse_duration(u.get("unlock_time", "0s")),
     )
 
 

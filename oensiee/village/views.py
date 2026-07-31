@@ -417,6 +417,7 @@ class BuildingDetailView(TemplateView, VillageMixin):
                 recruit_hint = _("This building must be built before you can recruit troops here.")
             for unit_type in building.get_recruitable_units():
                 unit = UNIT_PARAMETERS[unit_type]
+                locked = unit_type not in village.unlocked_units
                 recruitable_units.append(
                     {
                         "unit_type": unit_type,
@@ -434,10 +435,29 @@ class BuildingDetailView(TemplateView, VillageMixin):
                         "haul": unit.haul,
                         "training_time": format_timedelta(building.get_training_time(unit_type)),
                         "max_quantity": building.get_max_recruitable(unit_type),
+                        "locked": locked,
                     },
                 )
         context["recruitable_units"] = recruitable_units
         context["recruit_hint"] = recruit_hint
+
+        research_units = []
+        if building.building_type == "smithy":
+            for status in building.get_research_status():
+                unit = UNIT_PARAMETERS[status["unit_type"]]
+                research_units.append(
+                    {
+                        **status,
+                        "name": str(UNIT_NAMES.get(status["unit_type"], status["unit_type"])),
+                        "image": _unit_image_url(status["unit_type"]),
+                        "wood": unit.unlock_wood,
+                        "clay": unit.unlock_clay,
+                        "iron": unit.unlock_iron,
+                        "unlock_time": format_timedelta(building.get_unlock_time(status["unit_type"])),
+                    },
+                )
+        context["research_units"] = research_units
+
         context["population_remaining"] = max(0, context["farm_capacity"] - context["current_population"])
         return context
 
@@ -574,7 +594,17 @@ _RECRUIT_ERRORS = {
     "building_not_built": _("Build this building first."),
     "invalid_quantity": _("Enter a quantity greater than zero."),
     "unknown_unit": _("Unknown unit type."),
+    "unit_locked": _("This unit must be researched at the Smithy first."),
     "queue_full": _("The recruitment queue is full."),
+}
+
+_RESEARCH_ERRORS = {
+    **_RESOURCE_ERRORS,
+    "building_not_built": _("Build the Smithy first."),
+    "unknown_unit": _("Unknown unit type."),
+    "already_unlocked": _("This unit is already unlocked."),
+    "already_researching": _("This unit is already being researched."),
+    "queue_full": _("The research queue is full."),
 }
 
 
@@ -624,6 +654,38 @@ class RecruitTroopsView(View, VillageMixin):
 
 
 recruit_troops_view = RecruitTroopsView.as_view()
+
+
+class ResearchUnitView(View, VillageMixin):
+    def post(self, request, *args, **kwargs):
+        village = self.get_village()
+        smithy = village.get_building_by_type("smithy")
+
+        if not smithy:
+            messages.error(request, _("Smithy not found."))
+            return redirect("village:detail", world_id=village.world.id, village_id=village.id)
+
+        unit_type = request.POST.get("unit_type", "")
+        can, reason = smithy.can_research(unit_type)
+        if can:
+            smithy.do_research(unit_type)
+            messages.success(
+                request,
+                _("Research started for %s.") % UNIT_NAMES.get(unit_type, unit_type),
+            )
+        else:
+            error_msg = _RESEARCH_ERRORS.get(reason) or _("Cannot research: missing requirement.")
+            messages.error(request, f"{UNIT_NAMES.get(unit_type, unit_type)}: {error_msg}")
+
+        return redirect(
+            "village:building_detail",
+            world_id=village.world.id,
+            village_id=village.id,
+            building_type="smithy",
+        )
+
+
+research_unit_view = ResearchUnitView.as_view()
 
 
 class SendTroopsView(View, VillageMixin):

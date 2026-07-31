@@ -10,4 +10,13 @@ mounted_archer = {
     "speed": 10,
     "haul": 50,
     "base_recruit_time": "11m",
+    "unlocked_default": False,
+    "requirements": [
+        {"building": "smithy", "level": 6},
+        {"building": "stable", "level": 5},
+    ],
+    "unlock_wood": 1000,
+    "unlock_clay": 700,
+    "unlock_iron": 1200,
+    "unlock_time": "30m",
 }

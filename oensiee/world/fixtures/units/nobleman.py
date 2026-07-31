@@ -10,4 +10,13 @@ nobleman = {
     "speed": 35,
     "haul": 0,
     "base_recruit_time": "45m",
+    "unlocked_default": False,
+    "requirements": [
+        {"building": "smithy", "level": 15},
+        {"building": "academy", "level": 1},
+    ],
+    "unlock_wood": 15000,
+    "unlock_clay": 18000,
+    "unlock_iron": 18000,
+    "unlock_time": "2h",
 }

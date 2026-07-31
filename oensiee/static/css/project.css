@@ -1091,6 +1091,26 @@ a.btn:active {
   cursor: not-allowed;
 }
 
+.recruit-row-locked {
+  opacity: 0.55;
+}
+
+.recruit-locked-hint {
+  font-style: italic;
+  font-size: 0.85rem;
+  color: #6c757d;
+}
+
+.research-table td.requirement-met {
+  color: #2c6e2f;
+  background: rgba(58, 122, 68, 0.1);
+}
+
+.research-table td.requirement-unmet {
+  color: #b22222;
+  background: rgba(178, 34, 34, 0.08);
+}
+
 /* Troops panel (current stock + training queue) */
 .troops-section {
   margin-bottom: 1.25rem;
