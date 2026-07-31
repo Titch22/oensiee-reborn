@@ -78,10 +78,18 @@ UNIT_IMAGES = {
     "archer": "images/units/bow.png",
 }
 
-# Which units each recruitment building can train. Extend as Stable/Workshop get built.
+# Which units each recruitment building can train. Extend as Academy gets built.
 RECRUITABLE_UNITS = {
     "barracks": ["spear_fighter", "swordsman", "axeman", "archer"],
+    "stable": ["scout", "light_cavalry", "mounted_archer", "heavy_cavalry", "paladin"],
+    "workshop": ["ram", "catapult"],
 }
+
+# Buildings the Smithy shows a research section for, in display order. Only buildings the
+# village has actually built (current_level > 0) get a section — Stable/Workshop don't
+# have model classes yet, so village.get_building_by_type() returns None for them and
+# their sections simply never appear until they're implemented.
+RESEARCH_BUILDING_TYPES = ["barracks", "stable", "workshop"]
 
 
 class VillageManager(models.Manager):
@@ -1419,30 +1427,45 @@ class Smithy(BaseBuilding):
         )
         UnitUnlockQueueItem.objects.filter(id=queue_item.id).update(celery_task_id=result.id)
 
-    def get_research_status(self) -> list[dict]:
-        """All non-militia units with their unlock state (per village.unlocked_units,
-        the single source of truth for lock state — units unlocked by default were
-        already seeded into it at village creation), for the building detail page's
-        research UI."""
+    def get_research_sections(self) -> list[dict]:
+        """One entry per built recruitment building (RESEARCH_BUILDING_TYPES), each with
+        the unlock state (per village.unlocked_units, the single source of truth for lock
+        state) of every unit that building trains, for the Smithy page's research UI.
+        Buildings the village hasn't built yet (current_level <= 0, or no model class
+        exists for it at all) are simply omitted."""
         village = self.village
         researching_types = set(
             self.get_unlock_queue().items.values_list("unit_type", flat=True),
         )
-        status = []
-        for unit_type in UNIT_PARAMETERS:
-            if unit_type == "militia":
+
+        sections = []
+        for building_type in RESEARCH_BUILDING_TYPES:
+            training_building = village.get_building_by_type(building_type)
+            if training_building is None or training_building.current_level <= 0:
                 continue
-            required = self.get_smithy_requirement(unit_type)
-            status.append(
+
+            units = []
+            for unit_type in RECRUITABLE_UNITS.get(building_type, []):
+                required = self.get_smithy_requirement(unit_type)
+                units.append(
+                    {
+                        "unit_type": unit_type,
+                        "unlocked": unit_type in village.unlocked_units,
+                        "researching": unit_type in researching_types,
+                        "smithy_level_required": required,
+                        "smithy_level_met": self.current_level >= required,
+                    },
+                )
+
+            sections.append(
                 {
-                    "unit_type": unit_type,
-                    "unlocked": unit_type in village.unlocked_units,
-                    "researching": unit_type in researching_types,
-                    "smithy_level_required": required,
-                    "smithy_level_met": self.current_level >= required,
+                    "building_type": building_type,
+                    "building_name": str(BUILDING_NAMES.get(building_type, building_type)),
+                    "units": units,
                 },
             )
-        return status
+
+        return sections
 
 
 # Every building a village is auto-created with (VillageManager.create()) and the full set

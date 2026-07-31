@@ -441,22 +441,25 @@ class BuildingDetailView(TemplateView, VillageMixin):
         context["recruitable_units"] = recruitable_units
         context["recruit_hint"] = recruit_hint
 
-        research_units = []
+        research_sections = []
         if building.building_type == "smithy":
-            for status in building.get_research_status():
-                unit = UNIT_PARAMETERS[status["unit_type"]]
-                research_units.append(
-                    {
-                        **status,
-                        "name": str(UNIT_NAMES.get(status["unit_type"], status["unit_type"])),
-                        "image": _unit_image_url(status["unit_type"]),
-                        "wood": unit.unlock_wood,
-                        "clay": unit.unlock_clay,
-                        "iron": unit.unlock_iron,
-                        "unlock_time": format_timedelta(building.get_unlock_time(status["unit_type"])),
-                    },
-                )
-        context["research_units"] = research_units
+            for section in building.get_research_sections():
+                units = []
+                for status in section["units"]:
+                    unit = UNIT_PARAMETERS[status["unit_type"]]
+                    units.append(
+                        {
+                            **status,
+                            "name": str(UNIT_NAMES.get(status["unit_type"], status["unit_type"])),
+                            "image": _unit_image_url(status["unit_type"]),
+                            "wood": unit.unlock_wood,
+                            "clay": unit.unlock_clay,
+                            "iron": unit.unlock_iron,
+                            "unlock_time": format_timedelta(building.get_unlock_time(status["unit_type"])),
+                        },
+                    )
+                research_sections.append({**section, "units": units})
+        context["research_sections"] = research_sections
 
         context["population_remaining"] = max(0, context["farm_capacity"] - context["current_population"])
         return context

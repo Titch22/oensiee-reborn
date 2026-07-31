@@ -1101,6 +1101,19 @@ a.btn:active {
   color: #6c757d;
 }
 
+.research-building-group {
+  margin-bottom: 1.5rem;
+}
+
+.research-building-group h3 {
+  margin-bottom: 0.5rem;
+}
+
+.research-building-link {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .research-table td.requirement-met {
   color: #2c6e2f;
   background: rgba(58, 122, 68, 0.1);
