@@ -20,6 +20,7 @@ from .helpers import format_timedelta
 from .models import BUILDING_NAMES
 from .models import MAX_CONSTRUCTION_QUEUE_SIZE
 from .models import MAX_RECRUITMENT_QUEUE_SIZE
+from .models import MAX_UNLOCK_QUEUE_SIZE
 from .models import RECRUITABLE_UNITS
 from .models import UNIT_IMAGES
 from .models import UNIT_NAMES
@@ -266,6 +267,27 @@ class VillageMixin(LoginRequiredMixin, ContextMixin):
 
         context["training_queue"] = training_queue
         context["max_recruitment_queue_size"] = MAX_RECRUITMENT_QUEUE_SIZE
+
+        research_queue = []
+        smithy = buildings_by_type.get("smithy")
+        for position, item in enumerate(village.unlock_queue.items.all(), start=1):
+            entry = {
+                "queue_item_id": item.id,
+                "name": str(UNIT_NAMES.get(item.unit_type, item.unit_type)),
+                "image": _unit_image_url(item.unit_type),
+                "position": position,
+                "is_active": item.finish_time is not None,
+                "finish_time_iso": None,
+                "total_seconds": None,
+            }
+            if smithy:
+                entry["total_seconds"] = int(smithy.get_unlock_time(item.unit_type).total_seconds())
+            if item.finish_time:
+                entry["finish_time_iso"] = item.finish_time.isoformat()
+            research_queue.append(entry)
+
+        context["research_queue"] = research_queue
+        context["max_unlock_queue_size"] = MAX_UNLOCK_QUEUE_SIZE
 
         context["outgoing_movements"] = [
             _movement_entry(movement)
