@@ -345,7 +345,10 @@ class Village(models.Model):
                 count=models.F("count") - quantity,
             )
 
-        if wood or clay or iron:
+
+        
+        if movement_type != "attack" and (wood or clay or iron):
+            print("zzzzzzzzz")
             Village.objects.filter(id=self.id).update(
                 wood=models.F("wood") - wood,
                 clay=models.F("clay") - clay,

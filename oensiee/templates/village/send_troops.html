@@ -29,14 +29,6 @@
             {% translate "Target Y" %}
             <input type="number" name="target_y" value="{{ target_y }}" required>
           </label>
-          <label class="send-troops-type">
-            <input type="radio" name="movement_type" value="support" checked>
-            {% translate "Support" %}
-          </label>
-          <label class="send-troops-type">
-            <input type="radio" name="movement_type" value="attack">
-            {% translate "Attack" %}
-          </label>
         </div>
 
         <div class="table-scroll">
@@ -57,13 +49,20 @@
                   </td>
                   <td>{{ troop.count }}</td>
                   <td>
-                    <input type="number"
-                           min="0"
-                           max="{{ troop.count }}"
-                           step="1"
-                           name="quantity_{{ troop.unit_type }}"
-                           class="send-troops-quantity-input"
-                           placeholder="0">
+                    <div class="send-troops-quantity-cell">
+                      <input type="number"
+                             min="0"
+                             max="{{ troop.count }}"
+                             step="1"
+                             name="quantity_{{ troop.unit_type }}"
+                             id="quantity_{{ troop.unit_type }}"
+                             class="send-troops-quantity-input"
+                             placeholder="0">
+                      <button type="button"
+                              class="send-troops-max-button"
+                              data-target="quantity_{{ troop.unit_type }}"
+                              data-max="{{ troop.count }}">{% translate "MAX" %}</button>
+                    </div>
                   </td>
                 </tr>
               {% endfor %}
@@ -85,9 +84,13 @@
             {% translate "Iron" %}
             <input type="number" min="0" step="1" name="iron" class="send-troops-resource-input" placeholder="0">
           </label>
+          <p class="send-troops-hint">{% translate "Carry capacity is only used for Defense — ignored if you attack." %}</p>
         </div>
 
-        <button type="submit" class="btn btn-sm btn-outline-secondary">{% translate "Send" %}</button>
+        <div class="send-troops-actions">
+          <button type="submit" name="movement_type" value="attack" class="btn-send-attack">{% translate "Attack" %}</button>
+          <button type="submit" name="movement_type" value="support" class="btn-send-defense">{% translate "Defense" %}</button>
+        </div>
       </form>
     {% else %}
       <p>{% translate "This village has no troops to send." %}</p>

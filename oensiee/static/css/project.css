@@ -750,11 +750,67 @@ a.btn:active {
   border-radius: 4px;
 }
 
-.send-troops-type {
-  flex-direction: row !important;
-  align-items: center !important;
-  gap: 0.4rem !important;
-  font-size: 0.9rem !important;
+.send-troops-quantity-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+.send-troops-quantity-input {
+  width: 5.5rem;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid #c4a46b;
+  border-radius: 4px;
+}
+
+.send-troops-max-button {
+  background: none;
+  border: 1px solid #8b6914;
+  border-radius: 4px;
+  color: #8b6914;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.2rem 0.5rem;
+  cursor: pointer;
+}
+
+.send-troops-max-button:hover {
+  background: rgba(139, 105, 20, 0.12);
+}
+
+.send-troops-actions {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.btn-send-attack,
+.btn-send-defense {
+  border: none;
+  border-radius: 6px;
+  padding: 0.55rem 1.5rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #fff8ea;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  transition: filter 0.15s ease;
+}
+
+.btn-send-attack:hover,
+.btn-send-defense:hover {
+  filter: brightness(1.1);
+}
+
+.btn-send-attack {
+  background: #a3342a;
+}
+
+.btn-send-defense {
+  background: #3a7a44;
 }
 
 .send-troops-resources {
@@ -767,7 +823,8 @@ a.btn:active {
 
 .send-troops-resources label {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+
   gap: 0.25rem;
   font-size: 0.78rem;
   color: #6b4c2a;
@@ -787,9 +844,21 @@ a.btn:active {
   margin: 0;
 }
 
+.send-troops-hint {
+  color: #8b6914;
+  font-size: 0.75rem;
+  font-style: italic;
+  margin: 0;
+  flex-basis: 100%;
+}
+
 .send-troops-table th,
 .send-troops-table td {
   white-space: nowrap;
+}
+
+.send-troops-table tbody td {
+  vertical-align: middle;
 }
 
 /* Combat reports */

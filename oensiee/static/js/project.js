@@ -136,8 +136,9 @@ window.addEventListener('DOMContentLoaded', () => {
 /* Send-troops form: the "carry capacity" (Σ haul × quantity, from the selected troops) is
    recomputed live as quantities change, capping the wood/clay/iron gift inputs — same
    live-recompute idea as the recruit form's MAX button above, just keyed on haul instead of
-   resource cost. Resource inputs are also only relevant for a "support" movement, so they're
-   hidden whenever "attack" is selected. */
+   resource cost. Each troop row also gets its own MAX button, filling that row's own
+   available count (no cross-row resource pool to divide, unlike the recruit form — a
+   village's troop counts aren't a shared budget the way wood/clay/iron are). */
 window.addEventListener('DOMContentLoaded', () => {
   const form = document.querySelector('.send-troops-form');
   if (!form) return;
@@ -149,12 +150,11 @@ window.addEventListener('DOMContentLoaded', () => {
   const rows = Array.from(form.querySelectorAll('.send-troops-row')).map(row => ({
     haul: parseFloat(row.dataset.haul) || 0,
     input: row.querySelector('.send-troops-quantity-input'),
+    maxButton: row.querySelector('.send-troops-max-button'),
   }));
 
-  const resourcesSection = form.querySelector('.send-troops-resources');
   const capacityValue = form.querySelector('#send-troops-capacity-value');
   const resourceInputs = Array.from(form.querySelectorAll('.send-troops-resource-input'));
-  const typeRadios = Array.from(form.querySelectorAll('input[name="movement_type"]'));
 
   function currentQuantity(entry) {
     const value = parseInt(entry.input.value, 10);
@@ -170,14 +170,15 @@ window.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  function updateVisibility() {
-    const isSupport = typeRadios.some(radio => radio.checked && radio.value === 'support');
-    if (resourcesSection) resourcesSection.style.display = isSupport ? '' : 'none';
-  }
-
-  rows.forEach(entry => entry.input.addEventListener('input', recomputeCapacity));
-  typeRadios.forEach(radio => radio.addEventListener('change', updateVisibility));
+  rows.forEach(entry => {
+    entry.input.addEventListener('input', recomputeCapacity);
+    if (entry.maxButton) {
+      entry.maxButton.addEventListener('click', () => {
+        entry.input.value = entry.maxButton.dataset.max;
+        recomputeCapacity();
+      });
+    }
+  });
 
   recomputeCapacity();
-  updateVisibility();
 });
