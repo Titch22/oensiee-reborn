@@ -126,6 +126,7 @@ def _report_summary(report: CombatReport, village: Village) -> dict[str, Any]:
     """Compact list-row formatting — no unit/resource detail, just enough to identify the
     report and link to its full CombatReportDetailView page."""
     direction = "sent" if report.origin_village_id == village.id else "received"
+    is_seen = report.seen_attacker if direction == "sent" else report.seen_defender
     return {
         "id": report.id,
         "movement_type": report.movement_type,
@@ -134,6 +135,7 @@ def _report_summary(report: CombatReport, village: Village) -> dict[str, Any]:
         "destination_name": report.destination_village.name,
         "arrival_time": report.arrival_time,
         "my_victory": _report_outcome(report, direction),
+        "is_seen": is_seen,
     }
 
 
@@ -195,6 +197,7 @@ class VillageMixin(LoginRequiredMixin, ContextMixin):
         context["warehouse_capacity"] = warehouse.get_capacity() if warehouse else 1000
         context["current_population"] = village.get_population()
         context["production_rates"] = village.get_production_rates()
+        context["unseen_reports_count"] = village.get_unseen_reports_count()
 
         queue_items = list(village.queue.items.all())
         construction_queue = []
@@ -459,18 +462,39 @@ class CombatReportDetailView(TemplateView, VillageMixin):
     template_name = "village/combat_report_detail.html"
 
     def get_context_data(self, **kwargs) -> dict[str, Any]:
-        context = super().get_context_data(**kwargs)
-        village = context["village"]
+        # Look up the village and mark the report seen *before* building the rest of the
+        # context, so the "unseen reports" badge in the shared header (built by
+        # VillageMixin.get_context_data() below) already reflects this view.
+        village = self.get_village()
         report = get_object_or_404(
             CombatReport.objects.select_related("origin_village", "destination_village"),
             Q(origin_village=village) | Q(destination_village=village),
             id=kwargs.get("report_id"),
         )
+        if report.origin_village_id == village.id and not report.seen_attacker:
+            CombatReport.objects.filter(id=report.id).update(seen_attacker=True)
+            report.seen_attacker = True
+        elif report.destination_village_id == village.id and not report.seen_defender:
+            CombatReport.objects.filter(id=report.id).update(seen_defender=True)
+            report.seen_defender = True
+
+        context = super().get_context_data(**kwargs)
         context["report"] = _report_entry(report, village)
         return context
 
 
 combat_report_detail_view = CombatReportDetailView.as_view()
+
+
+class MarkReportsSeenView(View, VillageMixin):
+    def post(self, request, *args, **kwargs):
+        village = self.get_village()
+        CombatReport.objects.filter(origin_village=village, seen_attacker=False).update(seen_attacker=True)
+        CombatReport.objects.filter(destination_village=village, seen_defender=False).update(seen_defender=True)
+        return redirect("village:combat_reports", world_id=village.world.id, village_id=village.id)
+
+
+mark_reports_seen_view = MarkReportsSeenView.as_view()
 
 
 # Shared by both action queues below — running out of wood/clay/iron/population means the

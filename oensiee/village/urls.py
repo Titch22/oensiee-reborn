@@ -4,6 +4,7 @@ from .views import building_detail_view
 from .views import cancel_queue_item_view
 from .views import combat_report_detail_view
 from .views import combat_reports_view
+from .views import mark_reports_seen_view
 from .views import recall_stationed_troops_view
 from .views import recruit_troops_view
 from .views import send_troops_view
@@ -51,6 +52,11 @@ urlpatterns = [
         "<str:world_id>/<str:village_id>/reports/",
         view=combat_reports_view,
         name="combat_reports",
+    ),
+    path(
+        "<str:world_id>/<str:village_id>/reports/mark-seen/",
+        view=mark_reports_seen_view,
+        name="mark_reports_seen",
     ),
     path(
         "<str:world_id>/<str:village_id>/reports/<int:report_id>/",

@@ -216,6 +216,31 @@ a.btn:active {
   border-color: #c4a46b;
 }
 
+.village-map-link-unseen {
+  background: rgba(163, 52, 42, 0.55);
+  border-color: #c0392b;
+}
+
+.village-map-link-unseen:hover {
+  background: rgba(163, 52, 42, 0.75);
+}
+
+.unseen-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.1rem;
+  height: 1.1rem;
+  padding: 0 0.3rem;
+  margin-left: 0.3rem;
+  background: #c0392b;
+  color: #fff8ea;
+  font-size: 0.68rem;
+  font-weight: 700;
+  border-radius: 999px;
+  vertical-align: middle;
+}
+
 /* Resource bar */
 .resource-bar {
   background: linear-gradient(180deg, #3b2614 0%, #261809 100%);
@@ -792,6 +817,20 @@ a.btn:active {
 
 .report-item-support {
   border-left-color: #3a7a44;
+}
+
+.report-item-unseen {
+  background: rgba(255, 220, 150, 0.28);
+  box-shadow: 0 0 0 1px rgba(192, 57, 43, 0.35);
+}
+
+.unseen-dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #c0392b;
+  flex-shrink: 0;
 }
 
 .report-header {

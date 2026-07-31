@@ -12,11 +12,19 @@
     <a class="building-back-link" href="{% url 'village:detail' village.world.id village.id %}">&larr; {{ village.name }}</a>
     <h1>{% translate "Combat reports" %}</h1>
 
+    {% if unseen_reports_count %}
+      <form method="post" action="{% url 'village:mark_reports_seen' village.world.id village.id %}" class="table-action-form">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-sm btn-outline-secondary">{% translate "Mark all as seen" %}</button>
+      </form>
+    {% endif %}
+
     {% if reports %}
       <div class="report-list">
         {% for report in reports %}
-          <div class="report-item report-item-{{ report.movement_type }}">
+          <div class="report-item report-item-{{ report.movement_type }}{% if not report.is_seen %} report-item-unseen{% endif %}">
             <div class="report-header">
+              {% if not report.is_seen %}<span class="unseen-dot" title="{% translate 'Unseen' %}"></span>{% endif %}
               {% if report.movement_type == "attack" %}
                 <span class="report-badge report-badge-{{ report.direction }}">
                   {% if report.direction == "sent" %}{% translate "Attack" %}{% else %}{% translate "Defense" %}{% endif %}

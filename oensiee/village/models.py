@@ -233,6 +233,14 @@ class Village(models.Model):
                 rates[field] = building.get_hourly_production()
         return rates
 
+    def get_unseen_reports_count(self) -> int:
+        """Combat reports involving this village (as attacker or defender) that this
+        village's owner hasn't opened the detail page for yet."""
+        return (
+            self.combat_reports_sent.filter(seen_attacker=False).count()
+            + self.combat_reports_received.filter(seen_defender=False).count()
+        )
+
     def build_table_columns(self):
         return [
             {"label": _("Building"), "key": "building_type"},
@@ -602,6 +610,9 @@ class CombatReport(models.Model):
     wood = models.FloatField(default=0)
     clay = models.FloatField(default=0)
     iron = models.FloatField(default=0)
+    # Whether the origin/destination village's owner has opened this report's detail page.
+    seen_attacker = models.BooleanField(default=False)
+    seen_defender = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["-arrival_time", "-id"]
