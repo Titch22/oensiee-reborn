@@ -627,8 +627,25 @@ class SendTroopsView(View, VillageMixin):
     def get(self, request, *args, **kwargs):
         context = self.get_context_data(**kwargs)
         # Pre-fill from the map's "send troops here" link (village:target_x/target_y).
-        context["target_x"] = request.GET.get("target_x", "")
-        context["target_y"] = request.GET.get("target_y", "")
+        target_x = request.GET.get("target_x", "")
+        target_y = request.GET.get("target_y", "")
+        context["target_x"] = target_x
+        context["target_y"] = target_y
+
+        target_village_name = None
+        if target_x and target_y:
+            try:
+                target_village = Village.objects.filter(
+                    world=context["village"].world,
+                    x=int(target_x),
+                    y=int(target_y),
+                ).first()
+            except ValueError:
+                target_village = None
+            if target_village:
+                target_village_name = target_village.name
+        context["target_village_name"] = target_village_name
+
         return render(request, "village/send_troops.html", context)
 
     def post(self, request, *args, **kwargs):

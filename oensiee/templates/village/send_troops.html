@@ -23,12 +23,15 @@
         <div class="send-troops-target">
           <label>
             {% translate "Target X" %}
-            <input type="number" name="target_x" value="{{ target_x }}" required>
+            <input type="number" disabled name="target_x" value="{{ target_x }}" required>
           </label>
           <label>
             {% translate "Target Y" %}
-            <input type="number" name="target_y" value="{{ target_y }}" required>
+            <input type="number" disabled name="target_y" value="{{ target_y }}" required>
           </label>
+          {% if target_village_name %}
+            <span class="send-troops-target-name">{% translate "Target village" %}: <strong>{{ target_village_name }}</strong></span>
+          {% endif %}
         </div>
 
         <div class="table-scroll">
