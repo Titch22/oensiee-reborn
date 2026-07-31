@@ -93,8 +93,7 @@
     <h2>{% translate "Training Queue" %}</h2>
     <div class="construction-list">
       {% for item in training_queue %}
-        {% blocktranslate asvar item_detail with completed=item.completed quantity=item.quantity %}{{ completed }} / {{ quantity }} trained{% endblocktranslate %}
-        {% include "components/timed_item.html" with item_position=item.position item_image=item.image item_name=item.name item_subtitle=item.building_name item_detail=item_detail is_active=item.is_active finish_time_iso=item.finish_time_iso total_seconds=item.total_seconds done_label=done_label pending_label=pending_label %}
+        {% include "components/timed_item.html" with item_queue=item.building_type item_position=item.position item_image=item.image item_name=item.name item_subtitle=item.building_name item_completed=item.completed item_quantity=item.quantity is_active=item.is_active finish_time_iso=item.finish_time_iso total_seconds=item.total_seconds done_label=done_label pending_label=pending_label %}
       {% endfor %}
     </div>
   </div>
@@ -108,7 +107,7 @@
     <h2>{% translate "Research Queue" %}</h2>
     <div class="construction-list">
       {% for item in research_queue %}
-        {% include "components/timed_item.html" with item_position=item.position item_image=item.image item_name=item.name item_subtitle=smithy_label is_active=item.is_active finish_time_iso=item.finish_time_iso total_seconds=item.total_seconds done_label=done_label pending_label=pending_label %}
+        {% include "components/timed_item.html" with item_queue="research" item_position=item.position item_image=item.image item_name=item.name item_subtitle=smithy_label is_active=item.is_active finish_time_iso=item.finish_time_iso total_seconds=item.total_seconds done_label=done_label pending_label=pending_label %}
       {% endfor %}
     </div>
   </div>

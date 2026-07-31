@@ -545,10 +545,10 @@ a.btn:active {
 }
 
 .construction-item-pending .construction-progress-wrapper {
-  flex: 1;
+  display: none;
 }
 
-.construction-timer-pending {
+.construction-item-pending .construction-timer {
   flex: 1;
   color: #c4a46b;
   font-style: italic;

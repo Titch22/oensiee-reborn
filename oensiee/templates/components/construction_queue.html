@@ -9,7 +9,7 @@
       {% for item in construction_queue %}
         {% blocktranslate asvar item_detail with current_level=item.current_level next_level=item.next_level %}Level {{ current_level }} → {{ next_level }}{% endblocktranslate %}
         {% url 'village:cancel_upgrade' village.world.id village.id item.queue_item_id as cancel_url %}
-        {% include "components/timed_item.html" with item_position=item.position item_name=item.name item_detail=item_detail is_active=item.is_active finish_time_iso=item.finish_time_iso total_seconds=item.total_seconds done_label=done_label pending_label=pending_label cancel_url=cancel_url %}
+        {% include "components/timed_item.html" with item_queue="construction" item_position=item.position item_name=item.name item_detail=item_detail is_active=item.is_active finish_time_iso=item.finish_time_iso total_seconds=item.total_seconds done_label=done_label pending_label=pending_label cancel_url=cancel_url %}
       {% endfor %}
     </div>
   </div>
