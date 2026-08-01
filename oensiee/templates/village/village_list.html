@@ -8,7 +8,7 @@
   <ul>
     {% for village in object_list %}
       <a href="{% url 'village:detail' world_id=village.world.id village_id=village.id %}">
-        <li>{{ village.name }} - {{ village.world.name }}</li>
+        <li>{{ village.name }} - {{ village.world.name }} <span class="village-power-badge" title="{% translate 'Power' %}">⚔ {{ village.get_power_points }}</span></li>
       </a>
     {% empty %}
       <li>{% translate "No villages yet." %}</li>

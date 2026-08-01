@@ -199,6 +199,16 @@ a.btn:active {
   padding: 0.2rem 0.65rem;
 }
 
+.village-power-badge {
+  color: #e8c98a;
+  font-size: 0.78rem;
+  letter-spacing: 0.03em;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(196, 164, 107, 0.4);
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+}
+
 .village-map-link {
   color: #f5deb3;
   font-size: 0.78rem;
@@ -535,10 +545,10 @@ a.btn:active {
 }
 
 .construction-item-pending .construction-progress-wrapper {
-  flex: 1;
+  display: none;
 }
 
-.construction-timer-pending {
+.construction-item-pending .construction-timer {
   flex: 1;
   color: #c4a46b;
   font-style: italic;
@@ -951,6 +961,10 @@ a.btn:active {
   background: #6b1f1f;
 }
 
+.report-badge-scouted {
+  background: #2c5a7a;
+}
+
 .report-route {
   color: #2c1810;
   font-weight: 600;
@@ -1037,6 +1051,12 @@ a.btn:active {
   margin: 0.4rem 0 0;
 }
 
+.report-spy-indicator {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #6b4c2a;
+}
+
 .recruit-table tbody td {
   vertical-align: middle;
 }
@@ -1091,6 +1111,39 @@ a.btn:active {
   cursor: not-allowed;
 }
 
+.recruit-row-locked {
+  opacity: 0.55;
+}
+
+.recruit-locked-hint {
+  font-style: italic;
+  font-size: 0.85rem;
+  color: #6c757d;
+}
+
+.research-building-group {
+  margin-bottom: 1.5rem;
+}
+
+.research-building-group h3 {
+  margin-bottom: 0.5rem;
+}
+
+.research-building-link {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.research-table td.requirement-met {
+  color: #2c6e2f;
+  background: rgba(58, 122, 68, 0.1);
+}
+
+.research-table td.requirement-unmet {
+  color: #b22222;
+  background: rgba(178, 34, 34, 0.08);
+}
+
 /* Troops panel (current stock + training queue) */
 .troops-section {
   margin-bottom: 1.25rem;
@@ -1098,6 +1151,7 @@ a.btn:active {
 
 .troops-section h2,
 .training-queue h2,
+.research-queue h2,
 .movements-section h2,
 .stationed-section h2 {
   color: #2c1810;

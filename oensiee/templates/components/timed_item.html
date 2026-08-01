@@ -1,11 +1,34 @@
 {% load i18n %}
 {% comment %}
   Shared "item card" used by the construction queue, troop movements, and the
-  recruitment/training queue: an optional position number, a name/detail line, and
-  either a live countdown timer or a "waiting its turn" placeholder. Reused instead of
-  duplicating this markup once per queue-like list.
+  recruitment/training/research queues: an optional position number, a name/detail
+  line, and a live countdown timer (or a "waiting its turn" placeholder for a queued-but-
+  not-yet-active item).
+
+  The progress bar/timer markup is always rendered, active or not — only whether
+  data-finish is set differs — so that project.js's queue-advance logic can "promote" a
+  pending item to active purely by setting attributes, without rebuilding any DOM. This
+  is what lets the queue keep animating smoothly between the periodic full-page
+  refreshes instead of reloading on every single completion (see project.js).
+
+  item_queue: a string identifying which queue this item belongs to (e.g.
+  "construction", "training-barracks", "research") — items sharing the same item_queue
+  are treated as one ordered sequence; when the item at item_position N finishes,
+  project.js looks for another item in the same item_queue at position N+1 and starts
+  its countdown immediately, assuming the server processes queues in strict order (true
+  for every queue in this app). Leave unset for non-chained items like troop movements.
+
+  item_completed / item_quantity: for a recruitment-style item that completes one unit
+  at a time under the same queue position (unlike construction/research, which always
+  move to a new item), passing both switches the detail line to "X / Y <trained>" and
+  tells project.js to self-repeat the countdown (incrementing X) instead of chaining to
+  the next item, until X reaches Y.
 {% endcomment %}
-<div class="construction-item{% if is_active %} construction-item-active{% else %} construction-item-pending{% endif %}">
+<div class="construction-item{% if is_active %} construction-item-active{% else %} construction-item-pending{% endif %}"
+     data-queue="{{ item_queue|default:'' }}"
+     data-position="{{ item_position|default:1 }}"
+     data-total="{{ total_seconds|default:0 }}"
+     {% if item_quantity is not None %}data-quantity="{{ item_quantity }}"{% endif %}>
   {% if item_position %}<span class="construction-position">{{ item_position }}</span>{% endif %}
   <div class="construction-info">
     <span class="construction-name">
@@ -20,21 +43,21 @@
           {{ unit.quantity }}&times;{{ unit.name }}{% if not forloop.last %}, {% endif %}
         {% endfor %}
       </span>
+    {% elif item_quantity is not None %}
+      <span class="construction-levels">
+        <span class="construction-completed">{{ item_completed }}</span> / {{ item_quantity }} {% translate "trained" %}
+      </span>
     {% elif item_detail %}
       <span class="construction-levels">{{ item_detail }}</span>
     {% endif %}
   </div>
-  {% if is_active %}
-    <div class="construction-progress-wrapper">
-      <div class="construction-progress-fill"></div>
-    </div>
-    <span class="construction-timer"
-          data-finish="{{ finish_time_iso }}"
-          data-total="{{ total_seconds }}"
-          data-done-label="{{ done_label }}">—</span>
-  {% else %}
-    <span class="construction-timer-pending">{{ pending_label }}</span>
-  {% endif %}
+  <div class="construction-progress-wrapper">
+    <div class="construction-progress-fill"></div>
+  </div>
+  <span class="construction-timer"
+        {% if finish_time_iso %}data-finish="{{ finish_time_iso }}"{% endif %}
+        data-total="{{ total_seconds }}"
+        data-done-label="{{ done_label }}">{% if is_active %}—{% else %}{{ pending_label }}{% endif %}</span>
   {% if cancel_url %}
     <a class="construction-cancel" href="{{ cancel_url }}">{% translate "Cancel" %}</a>
   {% endif %}

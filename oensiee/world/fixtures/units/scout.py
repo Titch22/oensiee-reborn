@@ -10,4 +10,13 @@ scout = {
     "speed": 9,
     "haul": 0,
     "base_recruit_time": "2m15s",
+    "unlocked_default": False,
+    "requirements": [
+        {"building": "smithy", "level": 1},
+        {"building": "stable", "level": 1},
+    ],
+    "unlock_wood": 150,
+    "unlock_clay": 150,
+    "unlock_iron": 100,
+    "unlock_time": "6m",
 }

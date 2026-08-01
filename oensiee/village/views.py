@@ -20,6 +20,7 @@ from .helpers import format_timedelta
 from .models import BUILDING_NAMES
 from .models import MAX_CONSTRUCTION_QUEUE_SIZE
 from .models import MAX_RECRUITMENT_QUEUE_SIZE
+from .models import MAX_UNLOCK_QUEUE_SIZE
 from .models import RECRUITABLE_UNITS
 from .models import UNIT_IMAGES
 from .models import UNIT_NAMES
@@ -110,6 +111,27 @@ def _format_army(army: dict[str, int] | None) -> list[dict[str, Any]] | None:
     ]
 
 
+def _format_spy_intel(intel: dict) -> dict:
+    return {
+        "buildings": [
+            {"name": str(BUILDING_NAMES.get(building_type, building_type)), "level": level}
+            for building_type, level in intel["buildings"].items()
+        ],
+        "resources": intel["resources"],
+        "troops": _format_army(intel["troops"]),
+    }
+
+
+def _is_scout_only_survival(report: CombatReport) -> bool:
+    """True when the attack was otherwise a total loss — every non-scout unit sent was
+    wiped — but at least one scout survived and reported back. A distinct outcome from a
+    plain defeat: the assault failed, but the trip wasn't wasted."""
+    if report.movement_type != "attack" or not report.spy_intel:
+        return False
+    remaining = report.remaining_attacker or {}
+    return not any(count for unit_type, count in remaining.items() if unit_type != "scout")
+
+
 def _report_outcome(report: CombatReport, direction: str) -> bool | None:
     """Whether the viewing village won this battle, or None if not an attack report.
 
@@ -136,6 +158,8 @@ def _report_summary(report: CombatReport, village: Village) -> dict[str, Any]:
         "arrival_time": report.arrival_time,
         "my_victory": _report_outcome(report, direction),
         "is_seen": is_seen,
+        "has_spy_intel": bool(report.spy_intel) and direction == "sent",
+        "scouted_only": direction == "sent" and _is_scout_only_survival(report),
     }
 
 
@@ -150,6 +174,10 @@ def _report_entry(report: CombatReport, village: Village) -> dict[str, Any]:
     attacker_wiped = report.movement_type == "attack" and not any((report.remaining_attacker or {}).values())
     hide_defender_info = direction == "sent" and attacker_wiped
 
+    spy_intel = None
+    if report.spy_intel and direction == "sent":
+        spy_intel = _format_spy_intel(report.spy_intel)
+
     return {
         "id": report.id,
         "movement_type": report.movement_type,
@@ -158,6 +186,7 @@ def _report_entry(report: CombatReport, village: Village) -> dict[str, Any]:
         "destination_name": report.destination_village.name,
         "arrival_time": report.arrival_time,
         "my_victory": _report_outcome(report, direction),
+        "scouted_only": direction == "sent" and _is_scout_only_survival(report),
         "units_sent": _format_army(report.units_sent),
         "defender_army_before": None if hide_defender_info else _format_army(report.defender_army_before),
         "remaining_attacker": _format_army(report.remaining_attacker),
@@ -168,6 +197,7 @@ def _report_entry(report: CombatReport, village: Village) -> dict[str, Any]:
         "wood": report.wood,
         "clay": report.clay,
         "iron": report.iron,
+        "spy_intel": spy_intel,
     }
 
 
@@ -201,6 +231,7 @@ class VillageMixin(LoginRequiredMixin, ContextMixin):
         context["current_population"] = village.get_population()
         context["production_rates"] = village.get_production_rates()
         context["unseen_reports_count"] = village.get_unseen_reports_count()
+        context["power_points"] = village.get_power_points()
 
         queue_items = list(village.queue.items.all())
         construction_queue = []
@@ -266,6 +297,27 @@ class VillageMixin(LoginRequiredMixin, ContextMixin):
 
         context["training_queue"] = training_queue
         context["max_recruitment_queue_size"] = MAX_RECRUITMENT_QUEUE_SIZE
+
+        research_queue = []
+        smithy = buildings_by_type.get("smithy")
+        for position, item in enumerate(village.unlock_queue.items.all(), start=1):
+            entry = {
+                "queue_item_id": item.id,
+                "name": str(UNIT_NAMES.get(item.unit_type, item.unit_type)),
+                "image": _unit_image_url(item.unit_type),
+                "position": position,
+                "is_active": item.finish_time is not None,
+                "finish_time_iso": None,
+                "total_seconds": None,
+            }
+            if smithy:
+                entry["total_seconds"] = int(smithy.get_unlock_time(item.unit_type).total_seconds())
+            if item.finish_time:
+                entry["finish_time_iso"] = item.finish_time.isoformat()
+            research_queue.append(entry)
+
+        context["research_queue"] = research_queue
+        context["max_unlock_queue_size"] = MAX_UNLOCK_QUEUE_SIZE
 
         context["outgoing_movements"] = [
             _movement_entry(movement)
@@ -417,6 +469,7 @@ class BuildingDetailView(TemplateView, VillageMixin):
                 recruit_hint = _("This building must be built before you can recruit troops here.")
             for unit_type in building.get_recruitable_units():
                 unit = UNIT_PARAMETERS[unit_type]
+                locked = unit_type not in village.unlocked_units
                 recruitable_units.append(
                     {
                         "unit_type": unit_type,
@@ -434,10 +487,32 @@ class BuildingDetailView(TemplateView, VillageMixin):
                         "haul": unit.haul,
                         "training_time": format_timedelta(building.get_training_time(unit_type)),
                         "max_quantity": building.get_max_recruitable(unit_type),
+                        "locked": locked,
                     },
                 )
         context["recruitable_units"] = recruitable_units
         context["recruit_hint"] = recruit_hint
+
+        research_sections = []
+        if building.building_type == "smithy":
+            for section in building.get_research_sections():
+                units = []
+                for status in section["units"]:
+                    unit = UNIT_PARAMETERS[status["unit_type"]]
+                    units.append(
+                        {
+                            **status,
+                            "name": str(UNIT_NAMES.get(status["unit_type"], status["unit_type"])),
+                            "image": _unit_image_url(status["unit_type"]),
+                            "wood": unit.unlock_wood,
+                            "clay": unit.unlock_clay,
+                            "iron": unit.unlock_iron,
+                            "unlock_time": format_timedelta(building.get_unlock_time(status["unit_type"])),
+                        },
+                    )
+                research_sections.append({**section, "units": units})
+        context["research_sections"] = research_sections
+
         context["population_remaining"] = max(0, context["farm_capacity"] - context["current_population"])
         return context
 
@@ -574,7 +649,17 @@ _RECRUIT_ERRORS = {
     "building_not_built": _("Build this building first."),
     "invalid_quantity": _("Enter a quantity greater than zero."),
     "unknown_unit": _("Unknown unit type."),
+    "unit_locked": _("This unit must be researched at the Smithy first."),
     "queue_full": _("The recruitment queue is full."),
+}
+
+_RESEARCH_ERRORS = {
+    **_RESOURCE_ERRORS,
+    "building_not_built": _("Build the Smithy first."),
+    "unknown_unit": _("Unknown unit type."),
+    "already_unlocked": _("This unit is already unlocked."),
+    "already_researching": _("This unit is already being researched."),
+    "queue_full": _("The research queue is full."),
 }
 
 
@@ -624,6 +709,38 @@ class RecruitTroopsView(View, VillageMixin):
 
 
 recruit_troops_view = RecruitTroopsView.as_view()
+
+
+class ResearchUnitView(View, VillageMixin):
+    def post(self, request, *args, **kwargs):
+        village = self.get_village()
+        smithy = village.get_building_by_type("smithy")
+
+        if not smithy:
+            messages.error(request, _("Smithy not found."))
+            return redirect("village:detail", world_id=village.world.id, village_id=village.id)
+
+        unit_type = request.POST.get("unit_type", "")
+        can, reason = smithy.can_research(unit_type)
+        if can:
+            smithy.do_research(unit_type)
+            messages.success(
+                request,
+                _("Research started for %s.") % UNIT_NAMES.get(unit_type, unit_type),
+            )
+        else:
+            error_msg = _RESEARCH_ERRORS.get(reason) or _("Cannot research: missing requirement.")
+            messages.error(request, f"{UNIT_NAMES.get(unit_type, unit_type)}: {error_msg}")
+
+        return redirect(
+            "village:building_detail",
+            world_id=village.world.id,
+            village_id=village.id,
+            building_type="smithy",
+        )
+
+
+research_unit_view = ResearchUnitView.as_view()
 
 
 class SendTroopsView(View, VillageMixin):

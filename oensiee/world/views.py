@@ -84,6 +84,7 @@ class WorldMapView(LoginRequiredMixin, TemplateView):
                 "name": v.name,
                 "owner": v.owner.username if v.owner else None,
                 "is_mine": is_mine,
+                "points": v.get_power_points(),
             }
             if is_mine:
                 entry["url"] = reverse(

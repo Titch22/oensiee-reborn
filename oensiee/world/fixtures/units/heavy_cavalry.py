@@ -10,4 +10,13 @@ heavy_cavalry = {
     "speed": 11,
     "haul": 50,
     "base_recruit_time": "17m45s",
+    "unlocked_default": False,
+    "requirements": [
+        {"building": "smithy", "level": 8},
+        {"building": "stable", "level": 8},
+    ],
+    "unlock_wood": 1500,
+    "unlock_clay": 1200,
+    "unlock_iron": 2500,
+    "unlock_time": "45m",
 }

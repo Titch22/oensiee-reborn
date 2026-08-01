@@ -10,4 +10,10 @@ paladin = {
     "speed": 10,
     "haul": 100,
     "base_recruit_time": "15m",
+    "unlocked_default": True,
+    "requirements": [],
+    "unlock_wood": 0,
+    "unlock_clay": 0,
+    "unlock_iron": 0,
+    "unlock_time": "0s",
 }

@@ -10,4 +10,13 @@ swordsman = {
     "speed": 22,
     "haul": 15,
     "base_recruit_time": "6m30s",
+    "unlocked_default": False,
+    "requirements": [
+        {"building": "smithy", "level": 1},
+        {"building": "barracks", "level": 3},
+    ],
+    "unlock_wood": 300,
+    "unlock_clay": 300,
+    "unlock_iron": 300,
+    "unlock_time": "10m",
 }

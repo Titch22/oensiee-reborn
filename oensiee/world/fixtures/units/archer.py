@@ -10,4 +10,13 @@ archer = {
     "speed": 18,
     "haul": 10,
     "base_recruit_time": "6m30s",
+    "unlocked_default": False,
+    "requirements": [
+        {"building": "smithy", "level": 3},
+        {"building": "barracks", "level": 5},
+    ],
+    "unlock_wood": 500,
+    "unlock_clay": 400,
+    "unlock_iron": 600,
+    "unlock_time": "17m",
 }

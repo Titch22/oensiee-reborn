@@ -29,9 +29,16 @@
                 <span class="report-badge report-badge-{{ report.direction }}">
                   {% if report.direction == "sent" %}{% translate "Attack" %}{% else %}{% translate "Defense" %}{% endif %}
                 </span>
-                <span class="report-badge {% if report.my_victory %}report-badge-victory{% else %}report-badge-defeat{% endif %}">
-                  {% if report.my_victory %}{% translate "Victory" %}{% else %}{% translate "Defeat" %}{% endif %}
-                </span>
+                {% if report.scouted_only %}
+                  <span class="report-badge report-badge-scouted">🔍 {% translate "Scouted" %}</span>
+                {% else %}
+                  <span class="report-badge {% if report.my_victory %}report-badge-victory{% else %}report-badge-defeat{% endif %}">
+                    {% if report.my_victory %}{% translate "Victory" %}{% else %}{% translate "Defeat" %}{% endif %}
+                  </span>
+                  {% if report.has_spy_intel %}
+                    <span class="report-spy-indicator" title="{% translate 'Scouts reported back intel' %}">🔍</span>
+                  {% endif %}
+                {% endif %}
               {% else %}
                 <span class="report-badge report-badge-{{ report.movement_type }}">{% translate "Support" %}</span>
                 <span class="report-badge report-badge-{{ report.direction }}">

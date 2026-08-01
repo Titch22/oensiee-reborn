@@ -51,6 +51,7 @@
     const MY_VILLAGES = JSON.parse(document.getElementById('myVillagesData').textContent);
     const LABEL_YOU      = "{% translate 'You' %}";
     const LABEL_BARBARIAN = "{% translate 'Barbarian' %}";
+    const LABEL_POINTS   = "{% translate 'Points' %}";
 
     // ── State ──────────────────────────────────────────────
     const TILE_MIN = 5;
@@ -190,6 +191,14 @@
           dw, dh,
         );
       }
+
+      // Points label below the village (only readable at comfortable zoom)
+      if (s >= 20) {
+        ctx.font = Math.max(9, Math.floor(s * 0.28)) + 'px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(30, 20, 10, 0.85)';
+        ctx.fillText(String(v.points), px + s / 2, py + s + Math.floor(s * 0.3));
+      }
     }
 
     // ── Send-troops village picker ─────────────────────────
@@ -280,7 +289,8 @@
         const ownerLabel = v.is_mine ? LABEL_YOU : (v.owner || LABEL_BARBARIAN);
         tooltip.innerHTML =
           '<strong>' + escHtml(v.name) + '</strong><br>' +
-          escHtml(ownerLabel) + ' · ' + tileX + '|' + tileY;
+          escHtml(ownerLabel) + ' · ' + tileX + '|' + tileY + '<br>' +
+          LABEL_POINTS + ': ' + v.points;
         canvas.style.cursor = (v.url || MY_VILLAGES.length > 0) ? 'pointer' : 'default';
       } else {
         tooltip.style.display = 'none';
