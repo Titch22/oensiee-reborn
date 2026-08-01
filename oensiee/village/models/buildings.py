@@ -657,6 +657,14 @@ class Barracks(BaseRecruitmentBuilding, BaseBuilding):
     )
 
 
+class Stable(BaseRecruitmentBuilding, BaseBuilding):
+    building_type = models.CharField(
+        max_length=100,
+        default="stable",
+        editable=False,
+    )
+
+
 class Smithy(BaseBuilding):
     """Researches unit unlocks — no production, no recruitment queue of its own, just
     its own one-at-a-time UnitUnlockQueue (mirrors ConstructionQueue/RecruitmentQueue
@@ -821,5 +829,6 @@ BUILDING_CLASSES = [
     Warehouse,
     Wall,
     Barracks,
+    Stable,
     Smithy,
 ]

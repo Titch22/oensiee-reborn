@@ -21,6 +21,7 @@ from .buildings import Farm
 from .buildings import Headquarters
 from .buildings import IronMine
 from .buildings import Smithy
+from .buildings import Stable
 from .buildings import TimberCamp
 from .buildings import Wall
 from .buildings import Warehouse
@@ -77,6 +78,7 @@ __all__ = [
     "RecruitmentQueue",
     "RecruitmentQueueItem",
     "Smithy",
+    "Stable",
     "StationedTroop",
     "TICKS_PER_HOUR",
     "TimberCamp",

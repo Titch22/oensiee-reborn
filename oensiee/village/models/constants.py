@@ -62,8 +62,9 @@ UNIT_IMAGES = {
 # Which units each recruitment building can train. Extend as Academy gets built.
 RECRUITABLE_UNITS = {
     "barracks": ["spear_fighter", "swordsman", "axeman", "archer"],
-    "stable": ["scout", "light_cavalry", "mounted_archer", "heavy_cavalry", "paladin"],
+    "stable": ["scout", "light_cavalry", "mounted_archer", "heavy_cavalry"],
     "workshop": ["ram", "catapult"],
+    "statue": ["paladin"]
 }
 
 # Buildings the Smithy shows a research section for, in display order. Only buildings the

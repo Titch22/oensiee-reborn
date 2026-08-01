@@ -17,6 +17,7 @@ def _get_building_class(class_name: str):
             Headquarters,
             IronMine,
             Smithy,
+            Stable,
             TimberCamp,
             Wall,
             Warehouse,
@@ -30,6 +31,7 @@ def _get_building_class(class_name: str):
             "Warehouse": Warehouse,
             "Wall": Wall,
             "Barracks": Barracks,
+            "Stable": Stable,
             "Smithy": Smithy,
         }
     return _BUILDING_CLASS_MAP.get(class_name)

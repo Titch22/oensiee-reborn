@@ -9,6 +9,7 @@ from .models import Farm
 from .models import Headquarters
 from .models import IronMine
 from .models import RecruitmentQueueItem
+from .models import Stable
 from .models import StationedTroop
 from .models import TimberCamp
 from .models import Troop
@@ -91,6 +92,11 @@ class BarracksInline(BaseBuildingInline):
     fields = pick_available_fields(Barracks, BaseBuildingInline._candidates)
 
 
+class StableInline(BaseBuildingInline):
+    model = Stable
+    fields = pick_available_fields(Stable, BaseBuildingInline._candidates)
+
+
 @admin.register(Village)
 class VillageAdmin(admin.ModelAdmin):
     list_display = pick_available_fields(
@@ -108,6 +114,7 @@ class VillageAdmin(admin.ModelAdmin):
         WarehouseInline,
         WallInline,
         BarracksInline,
+        StableInline,
     ]
     ordering = ("id",)
 
