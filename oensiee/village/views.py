@@ -111,6 +111,27 @@ def _format_army(army: dict[str, int] | None) -> list[dict[str, Any]] | None:
     ]
 
 
+def _format_spy_intel(intel: dict) -> dict:
+    return {
+        "buildings": [
+            {"name": str(BUILDING_NAMES.get(building_type, building_type)), "level": level}
+            for building_type, level in intel["buildings"].items()
+        ],
+        "resources": intel["resources"],
+        "troops": _format_army(intel["troops"]),
+    }
+
+
+def _is_scout_only_survival(report: CombatReport) -> bool:
+    """True when the attack was otherwise a total loss — every non-scout unit sent was
+    wiped — but at least one scout survived and reported back. A distinct outcome from a
+    plain defeat: the assault failed, but the trip wasn't wasted."""
+    if report.movement_type != "attack" or not report.spy_intel:
+        return False
+    remaining = report.remaining_attacker or {}
+    return not any(count for unit_type, count in remaining.items() if unit_type != "scout")
+
+
 def _report_outcome(report: CombatReport, direction: str) -> bool | None:
     """Whether the viewing village won this battle, or None if not an attack report.
 
@@ -137,6 +158,8 @@ def _report_summary(report: CombatReport, village: Village) -> dict[str, Any]:
         "arrival_time": report.arrival_time,
         "my_victory": _report_outcome(report, direction),
         "is_seen": is_seen,
+        "has_spy_intel": bool(report.spy_intel) and direction == "sent",
+        "scouted_only": direction == "sent" and _is_scout_only_survival(report),
     }
 
 
@@ -151,6 +174,10 @@ def _report_entry(report: CombatReport, village: Village) -> dict[str, Any]:
     attacker_wiped = report.movement_type == "attack" and not any((report.remaining_attacker or {}).values())
     hide_defender_info = direction == "sent" and attacker_wiped
 
+    spy_intel = None
+    if report.spy_intel and direction == "sent":
+        spy_intel = _format_spy_intel(report.spy_intel)
+
     return {
         "id": report.id,
         "movement_type": report.movement_type,
@@ -159,6 +186,7 @@ def _report_entry(report: CombatReport, village: Village) -> dict[str, Any]:
         "destination_name": report.destination_village.name,
         "arrival_time": report.arrival_time,
         "my_victory": _report_outcome(report, direction),
+        "scouted_only": direction == "sent" and _is_scout_only_survival(report),
         "units_sent": _format_army(report.units_sent),
         "defender_army_before": None if hide_defender_info else _format_army(report.defender_army_before),
         "remaining_attacker": _format_army(report.remaining_attacker),
@@ -169,6 +197,7 @@ def _report_entry(report: CombatReport, village: Village) -> dict[str, Any]:
         "wood": report.wood,
         "clay": report.clay,
         "iron": report.iron,
+        "spy_intel": spy_intel,
     }
 
 

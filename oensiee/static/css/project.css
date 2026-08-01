@@ -961,6 +961,10 @@ a.btn:active {
   background: #6b1f1f;
 }
 
+.report-badge-scouted {
+  background: #2c5a7a;
+}
+
 .report-route {
   color: #2c1810;
   font-weight: 600;
@@ -1045,6 +1049,12 @@ a.btn:active {
   font-size: 0.78rem;
   font-weight: 600;
   margin: 0.4rem 0 0;
+}
+
+.report-spy-indicator {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #6b4c2a;
 }
 
 .recruit-table tbody td {

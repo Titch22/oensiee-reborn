@@ -18,9 +18,16 @@
           <span class="report-badge report-badge-{{ report.direction }}">
             {% if report.direction == "sent" %}{% translate "Attack" %}{% else %}{% translate "Defense" %}{% endif %}
           </span>
-          <span class="report-badge {% if report.my_victory %}report-badge-victory{% else %}report-badge-defeat{% endif %}">
-            {% if report.my_victory %}{% translate "Victory" %}{% else %}{% translate "Defeat" %}{% endif %}
-          </span>
+          {% if report.scouted_only %}
+            <span class="report-badge report-badge-scouted">🔍 {% translate "Scouted" %}</span>
+          {% else %}
+            <span class="report-badge {% if report.my_victory %}report-badge-victory{% else %}report-badge-defeat{% endif %}">
+              {% if report.my_victory %}{% translate "Victory" %}{% else %}{% translate "Defeat" %}{% endif %}
+            </span>
+            {% if report.spy_intel %}
+              <span class="report-spy-indicator" title="{% translate 'Scouts reported back intel' %}">🔍 {% translate "Scouted" %}</span>
+            {% endif %}
+          {% endif %}
         {% else %}
           <span class="report-badge report-badge-{{ report.movement_type }}">{% translate "Support" %}</span>
           <span class="report-badge report-badge-{{ report.direction }}">
@@ -122,6 +129,42 @@
             {% endif %}
           </div>
         </div>
+
+        {% if report.spy_intel %}
+          <div class="report-row">
+            <div class="report-army">
+              <h3>{% translate "Scouted buildings" %}</h3>
+              <div class="report-unit-list">
+                {% for building in report.spy_intel.buildings %}
+                  <span class="report-unit">{{ building.name }} ({% translate "level" %} {{ building.level }})</span>
+                {% empty %}
+                  <span class="report-unit-empty">{% translate "None" %}</span>
+                {% endfor %}
+              </div>
+            </div>
+            <div class="report-army">
+              <h3>{% translate "Scouted resources" %}</h3>
+              <div class="report-unit-list">
+                <span class="report-unit">🪵 {{ report.spy_intel.resources.wood|floatformat:0 }}</span>
+                <span class="report-unit">🏺 {{ report.spy_intel.resources.clay|floatformat:0 }}</span>
+                <span class="report-unit">⚙ {{ report.spy_intel.resources.iron|floatformat:0 }}</span>
+              </div>
+            </div>
+            <div class="report-army">
+              <h3>{% translate "Scouted troops" %}</h3>
+              <div class="report-unit-list">
+                {% for unit in report.spy_intel.troops %}
+                  <span class="report-unit">
+                    {% if unit.image %}<img class="unit-icon" src="{{ unit.image }}" alt="">{% endif %}
+                    {{ unit.quantity }}&times;{{ unit.name }}
+                  </span>
+                {% empty %}
+                  <span class="report-unit-empty">{% translate "None" %}</span>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        {% endif %}
       </div>
     </div>
   </div>

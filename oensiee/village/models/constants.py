@@ -57,6 +57,7 @@ UNIT_IMAGES = {
     "swordsman": "images/units/sword.png",
     "axeman": "images/units/axe.png",
     "archer": "images/units/bow.png",
+    "scout": "images/units/scout.png",
 }
 
 # Which units each recruitment building can train. Extend as Academy gets built.

@@ -312,6 +312,17 @@ def resolve_troop_movement(self, movement_id: int) -> None:
                     iron=models.F("iron") - iron_looted,
                 )
 
+        # A surviving scout reports back what it saw — snapshot taken now, after combat,
+        # losses and looting have all resolved, so the intel reflects the village's actual
+        # post-battle state (e.g. resources net of any looting) rather than how it looked
+        # the moment the attack landed.
+        spy_intel = None
+        if remaining_attacker.get("scout", 0) > 0:
+            from oensiee.village.utils import _gather_village_intel  # lazy to avoid circular import
+
+            defender_village.refresh_from_db()
+            spy_intel = _gather_village_intel(defender_village)
+
         CombatReport.objects.create(
             origin_village=movement.origin_village,
             destination_village=movement.destination_village,
@@ -325,6 +336,7 @@ def resolve_troop_movement(self, movement_id: int) -> None:
             wood=wood_looted,
             clay=clay_looted,
             iron=iron_looted,
+            spy_intel=spy_intel,
         )
 
         if surviving:

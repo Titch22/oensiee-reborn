@@ -51,6 +51,7 @@ class VillageManager(models.Manager):
 
         ConstructionQueue.objects.create(village=created_village)
         RecruitmentQueue.objects.create(village=created_village, building_type="barracks")
+        RecruitmentQueue.objects.create(village=created_village, building_type="stable")
         UnitUnlockQueue.objects.create(village=created_village)
 
         return created_village
@@ -473,6 +474,10 @@ class CombatReport(models.Model):
     # Whether the origin/destination village's owner has opened this report's detail page.
     seen_attacker = models.BooleanField(default=False)
     seen_defender = models.BooleanField(default=False)
+    # Set when at least one scout survived this attack — a snapshot of the defending
+    # village's buildings/resources/troops as observed on arrival, attack-only, null
+    # unless a scout survived (see resolve_troop_movement()'s "attack" branch).
+    spy_intel = models.JSONField(null=True, blank=True)
 
     class Meta:
         ordering = ["-arrival_time", "-id"]

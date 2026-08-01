@@ -814,7 +814,7 @@ class Smithy(BaseBuilding):
                     "units": units,
                 },
             )
-
+        print(sections)
         return sections
 
 
